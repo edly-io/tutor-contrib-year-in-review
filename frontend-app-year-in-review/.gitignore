@@ -1,0 +1,6 @@
+node_modules/
+dist/
+coverage/
+.cache/
+# Mount point created by tutor-mfe dev container (tutor mounts)
+webpack.dev-tutor.config.js

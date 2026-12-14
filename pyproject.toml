@@ -1,0 +1,62 @@
+# One distribution, two import packages:
+#   tutor_year_in_review  -> Tutor plugin, used on the host next to the `tutor` CLI
+#   year_in_review        -> Django app, installed in the LMS and CMS images
+# `tutor` is an optional extra so that installing this package inside the
+# Open edX image does not pull Tutor into edx-platform's environment.
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tutor-contrib-year-in-review"
+description = "Year in Review for Open edX: a yearly recap of each user's activity (Django app + MFE + Tutor plugin)"
+readme = "README.md"
+requires-python = ">=3.11"
+dynamic = ["version"]
+# Django, DRF, Celery and edx-platform are provided by the Open edX image: never list them here.
+dependencies = []
+
+[project.optional-dependencies]
+tutor = [
+    "tutor>=21.0.0,<22.0.0",
+    "tutor-mfe>=21.0.0,<22.0.0",
+]
+dev = [
+    "django>=4.2,<6",
+    "celery",
+    "edx-django-utils",
+    "pytest",
+    "pytest-django",
+    "ruff",
+]
+
+[project.entry-points."tutor.plugin.v1"]
+year_in_review = "tutor_year_in_review.plugin"
+
+[project.entry-points."lms.djangoapp"]
+year_in_review = "year_in_review.apps:YearInReviewConfig"
+
+[project.entry-points."cms.djangoapp"]
+year_in_review = "year_in_review.apps:YearInReviewConfig"
+
+[tool.hatch.version]
+path = "year_in_review/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tutor_year_in_review", "year_in_review"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["frontend-app-year-in-review", "tests", ".github"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "tests.settings"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

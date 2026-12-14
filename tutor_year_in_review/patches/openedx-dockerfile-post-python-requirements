@@ -1,0 +1,3 @@
+# tutor-contrib-year-in-review: Django app (LMS + CMS)
+RUN --mount=type=cache,target=/openedx/.cache/pip,sharing=shared \
+    pip install "tutor-contrib-year-in-review @ git+{{ YEAR_IN_REVIEW_REPOSITORY }}@{{ YEAR_IN_REVIEW_GIT_REF }}"

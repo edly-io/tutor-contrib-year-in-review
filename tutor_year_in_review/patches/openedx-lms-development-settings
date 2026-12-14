@@ -1,0 +1,4 @@
+{%- if get_mfe is defined and get_mfe("year-in-review") %}
+# tutor-contrib-year-in-review: the year-in-review MFE dev server (CORS etc. are added by tutor-mfe)
+YEAR_IN_REVIEW["MFE_URL"] = "http://{{ MFE_HOST }}:{{ get_mfe("year-in-review")["port"] }}/year-in-review"
+{%- endif %}
