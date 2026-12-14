@@ -1,0 +1,10 @@
+# tutor-contrib-year-in-review (SiteConfiguration "YEAR_IN_REVIEW" overrides these per site)
+YEAR_IN_REVIEW = {
+    **globals().get("YEAR_IN_REVIEW", {}),
+    "ENABLED": {{ YEAR_IN_REVIEW_ENABLED }},
+    "WINDOW_START": {{ YEAR_IN_REVIEW_WINDOW_START|tojson }},
+    "WINDOW_END": {{ YEAR_IN_REVIEW_WINDOW_END|tojson }},
+    "DISABLED_STATS": {{ YEAR_IN_REVIEW_DISABLED_STATS|tojson }},
+    "SNAPSHOT_TTL": {{ YEAR_IN_REVIEW_SNAPSHOT_TTL }},
+    "CMS_QUEUE": {{ YEAR_IN_REVIEW_CMS_QUEUE|tojson }},
+}

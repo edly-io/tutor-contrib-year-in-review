@@ -1,0 +1,5 @@
+# tutor-contrib-year-in-review: frontend served by `npm start` in frontend/
+YEAR_IN_REVIEW["MFE_URL"] = "http://{{ MFE_HOST }}:{{ YEAR_IN_REVIEW_MFE_DEV_PORT }}/year-in-review"
+CORS_ORIGIN_WHITELIST.append("http://{{ MFE_HOST }}:{{ YEAR_IN_REVIEW_MFE_DEV_PORT }}")
+LOGIN_REDIRECT_WHITELIST.append("{{ MFE_HOST }}:{{ YEAR_IN_REVIEW_MFE_DEV_PORT }}")
+CSRF_TRUSTED_ORIGINS.append("http://{{ MFE_HOST }}:{{ YEAR_IN_REVIEW_MFE_DEV_PORT }}")

@@ -1,0 +1,7 @@
+
+// tutor-contrib-year-in-review: PLUGIN_SLOTS registered for "year-in-review"
+if (process.env.APP_ID == 'year-in-review') {
+  {%- for slot_name, plugin_config in iter_plugin_slots("year-in-review") %}
+  addPlugins(config, '{{ slot_name }}', [{{ plugin_config }}]);
+  {%- endfor %}
+}

@@ -1,0 +1,10 @@
+# tutor-contrib-year-in-review
+@mfe_year_in_review {
+    path /year-in-review /year-in-review/*
+}
+handle @mfe_year_in_review {
+    uri strip_prefix /year-in-review
+    root * /openedx/dist/year-in-review
+    try_files /{path} /index.html
+    file_server
+}

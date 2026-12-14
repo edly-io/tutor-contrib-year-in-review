@@ -1,0 +1,69 @@
+.year-in-review {
+  --yir-accent: var(--pgn-color-primary-base, #0a3055);
+
+  .yir-cards {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  }
+
+  .yir-card--wide {
+    grid-column: 1 / -1;
+  }
+
+  .yir-number {
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--yir-accent);
+  }
+
+  .yir-bars {
+    display: flex;
+    gap: .25rem;
+    align-items: flex-end;
+    height: 8rem;
+
+    .yir-bar {
+      flex: 1;
+      min-height: 2px;
+      background: var(--pgn-color-gray-300, #ccc);
+      border-radius: 2px 2px 0 0;
+
+      &.yir-bar--highlight {
+        background: var(--yir-accent);
+      }
+    }
+  }
+
+  .yir-bar-labels {
+    display: flex;
+    gap: .25rem;
+
+    span {
+      flex: 1;
+      text-align: center;
+      font-size: .75rem;
+    }
+  }
+
+  .yir-heatmap {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(7, .75rem);
+    gap: 2px;
+    overflow-x: auto;
+
+    .yir-day {
+      width: .75rem;
+      height: .75rem;
+      border-radius: 2px;
+      background: var(--pgn-color-gray-100, #eee);
+
+      &[data-level="1"] { background: color-mix(in srgb, var(--yir-accent) 30%, white); }
+      &[data-level="2"] { background: color-mix(in srgb, var(--yir-accent) 55%, white); }
+      &[data-level="3"] { background: color-mix(in srgb, var(--yir-accent) 80%, white); }
+      &[data-level="4"] { background: var(--yir-accent); }
+    }
+  }
+}

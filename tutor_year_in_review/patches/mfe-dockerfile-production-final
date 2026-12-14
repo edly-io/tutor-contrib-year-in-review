@@ -1,0 +1,28 @@
+####################### year-in-review MFE (tutor-contrib-year-in-review)
+# The MFE lives in the frontend/ folder of the plugin repository, while tutor-mfe's MFE_APPS
+# builds from a repository root. So this plugin builds it in its own stages, then adds the
+# static files to a final stage based on `production`: the image is built without --target,
+# so the last stage is the image, and any lines other plugins add after this one still land
+# in an image that contains everything from `production`.
+FROM base AS year-in-review-src
+ADD --keep-git-dir=true {{ YEAR_IN_REVIEW_REPOSITORY }}#{{ YEAR_IN_REVIEW_GIT_REF }} /openedx/year-in-review-repo
+
+FROM base AS year-in-review-prod
+COPY --from=year-in-review-src /openedx/year-in-review-repo/frontend /openedx/app
+ARG NPM_REGISTRY={{ NPM_REGISTRY }}
+ENV CPPFLAGS=-DPNG_ARM_NEON_OPT=0
+ENV PACT_SKIP_BINARY_INSTALL=true
+RUN --mount=type=cache,target=/root/.npm,sharing=shared \
+    if [ -f package-lock.json ]; then npm clean-install --no-audit --no-fund --registry=$NPM_REGISTRY; \
+    else npm install --no-audit --no-fund --registry=$NPM_REGISTRY; fi
+ENV APP_ID=year-in-review
+ENV PUBLIC_PATH='/year-in-review/'
+ENV MFE_CONFIG_API_URL=/api/mfe_config/v1
+ENV NODE_ENV=production
+COPY env.config.jsx /openedx/app
+COPY webpack.prod-tutor.config.js /openedx/app
+RUN --mount=type=cache,target=/openedx/app/.cache,id=year-in-review-webpack,sharing=locked \
+    npm run build -- --config ./webpack.prod-tutor.config.js
+
+FROM production AS production-year-in-review
+COPY --from=year-in-review-prod /openedx/app/dist /openedx/dist/year-in-review
