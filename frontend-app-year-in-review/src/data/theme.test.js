@@ -1,5 +1,5 @@
 import {
-  contrastText, luminance, parseColor, themeAnimations, themeToCssVars,
+  contrastText, lightSlideTone, luminance, parseColor, themeAnimations, themeToCssVars,
 } from './theme';
 
 describe('themeToCssVars', () => {
@@ -58,5 +58,14 @@ describe('color helpers', () => {
     expect(themeAnimations({ animations: 'reduced' })).toBe('reduced');
     expect(themeAnimations({ animations: 'wild' })).toBeUndefined();
     expect(themeAnimations(undefined)).toBeUndefined();
+  });
+});
+
+describe('lightSlideTone', () => {
+  it('is light unless the theme background is dark', () => {
+    expect(lightSlideTone(undefined)).toBe('light');
+    expect(lightSlideTone({ background: '#FBF7EE' })).toBe('light');
+    expect(lightSlideTone({ background: '#101820' })).toBe('dark');
+    expect(lightSlideTone({ background: 'navy' })).toBe('light');
   });
 });

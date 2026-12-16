@@ -4,8 +4,8 @@ import { render, screen } from '@testing-library/react';
 import { mergeConfig } from '@edx/frontend-platform';
 
 import {
-  AnimationProvider, Confetti, CountUp, DEFAULT_ANIMATIONS, mergeAnimations, onMount, onView, resolveLevel,
-  useAnimation, useAnimationLevel, withParent,
+  AnimationProvider, Confetti, CountUp, DEFAULT_ANIMATIONS, TextReveal, mergeAnimations, onMount, onView, resolveLevel,
+  useAnimation, useAnimationLevel, useAnimationOptions, withParent,
 } from '.';
 
 const Probe = ({ name }) => {
@@ -38,9 +38,9 @@ describe('mergeAnimations', () => {
   });
 
   it('leaves the defaults untouched', () => {
-    const before = JSON.stringify(DEFAULT_ANIMATIONS.card);
-    mergeAnimations(DEFAULT_ANIMATIONS, { card: { hover: null } });
-    expect(JSON.stringify(DEFAULT_ANIMATIONS.card)).toBe(before);
+    const before = JSON.stringify(DEFAULT_ANIMATIONS.slideItem);
+    mergeAnimations(DEFAULT_ANIMATIONS, { slideItem: { hidden: null } });
+    expect(JSON.stringify(DEFAULT_ANIMATIONS.slideItem)).toBe(before);
   });
 });
 
@@ -61,22 +61,41 @@ describe('AnimationProvider', () => {
   afterEach(() => mergeConfig({ YEAR_IN_REVIEW_ANIMATIONS: {} }));
 
   it('serves the defaults at full motion', () => {
-    render(<AnimationProvider><Probe name="card" /><Level /></AnimationProvider>);
-    expect(read('card')).toEqual({ enabled: true, level: 'full', variants: JSON.parse(JSON.stringify(DEFAULT_ANIMATIONS.card)) });
+    render(<AnimationProvider><Probe name="slideItem" /><Level /></AnimationProvider>);
+    expect(read('slideItem')).toEqual({
+      enabled: true, level: 'full', variants: JSON.parse(JSON.stringify(DEFAULT_ANIMATIONS.slideItem)),
+    });
     expect(screen.getByTestId('level')).toHaveTextContent('full');
   });
 
   it('merges YEAR_IN_REVIEW_ANIMATIONS from the MFE config over the defaults', () => {
     mergeConfig({
       YEAR_IN_REVIEW_ANIMATIONS: {
-        card: { hidden: { opacity: 0, rotate: -3 } },
+        slideItem: { hidden: { opacity: 0, rotate: -3 } },
         bar: null,
       },
     });
-    render(<AnimationProvider><Probe name="card" /><Probe name="bar" /></AnimationProvider>);
-    expect(read('card').variants.hidden).toEqual({ opacity: 0, rotate: -3 });
-    expect(read('card').variants.hover).toEqual(JSON.parse(JSON.stringify(DEFAULT_ANIMATIONS.card.hover)));
+    render(<AnimationProvider><Probe name="slideItem" /><Probe name="bar" /></AnimationProvider>);
+    expect(read('slideItem').variants.hidden).toEqual({ opacity: 0, rotate: -3 });
+    expect(read('slideItem').variants.visible).toEqual(JSON.parse(JSON.stringify(DEFAULT_ANIMATIONS.slideItem.visible)));
     expect(read('bar')).toEqual({ enabled: false, level: 'full' });
+  });
+
+  it('serves plain options whatever the level, and merges them key by key', () => {
+    mergeConfig({ YEAR_IN_REVIEW_ANIMATIONS: { storyTimer: { intro: 3, 'id:active_days': 9 } } });
+    const Options = () => <pre data-testid="options">{JSON.stringify(useAnimationOptions('storyTimer'))}</pre>;
+    render(<AnimationProvider level="off"><Options /></AnimationProvider>);
+    const options = JSON.parse(screen.getByTestId('options').textContent);
+    expect(options).toMatchObject({ intro: 3, 'id:active_days': 9, number: DEFAULT_ANIMATIONS.storyTimer.number });
+  });
+
+  it('has the slide, transition and text variants', () => {
+    ['slide', 'slideFade', 'slideArt', 'slideText', 'slideItem', 'slideWords', 'slideWord', 'slideValue',
+      'summaryList', 'summaryItem'].forEach((name) => {
+      expect(DEFAULT_ANIMATIONS[name]).toEqual(expect.any(Object));
+    });
+    expect(DEFAULT_ANIMATIONS.slide.enter(-1)).toMatchObject({ x: '-14%' });
+    expect(DEFAULT_ANIMATIONS.slide.exit(1)).toMatchObject({ x: '-10%' });
   });
 
   it('lets nested providers merge their variants (prop or plugin content) over the parent ones', () => {
@@ -170,5 +189,20 @@ describe('Confetti', () => {
   it('uses the particle count from an override', () => {
     render(<AnimationProvider variants={{ confetti: { particles: 5 } }}><Confetti /></AnimationProvider>);
     expect(screen.getByTestId('confetti').children).toHaveLength(5);
+  });
+});
+
+describe('TextReveal', () => {
+  it('reveals the words of a title, which assistive tech reads once', () => {
+    const { container } = render(<AnimationProvider><TextReveal as="h2" text="Days you learned" /></AnimationProvider>);
+    expect(screen.getByRole('heading', { level: 2, name: 'Days you learned' })).toBeInTheDocument();
+    expect(container.querySelector('.yir-words')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelectorAll('.yir-word')).toHaveLength(3);
+  });
+
+  it('is plain text without motion', () => {
+    const { container } = render(<AnimationProvider level="off"><TextReveal as="h2" text="Days you learned" /></AnimationProvider>);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Days you learned');
+    expect(container.querySelector('.yir-word')).toBeNull();
   });
 });

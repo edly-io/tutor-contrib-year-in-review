@@ -31,21 +31,6 @@ const messages = defineMessages({
     defaultMessage: 'Some of your stats are still being prepared.',
     description: 'Shown while some stats are computed in the background',
   },
-  sectionLearner: {
-    id: 'yearInReview.section.learner',
-    defaultMessage: 'Your learning',
-    description: 'Title of the learner section',
-  },
-  sectionAuthor: {
-    id: 'yearInReview.section.author',
-    defaultMessage: 'Your authoring',
-    description: 'Title of the course author section',
-  },
-  sectionOther: {
-    id: 'yearInReview.section.other',
-    defaultMessage: 'More from your year',
-    description: 'Title of a section for an audience this page has no title for (added by a plugin)',
-  },
   days: {
     id: 'yearInReview.unit.days',
     defaultMessage: '{count, plural, one {day} other {days}}',
@@ -61,75 +46,100 @@ const messages = defineMessages({
     defaultMessage: 'and {count} more',
     description: 'Shown under a list when more items exist than are listed',
   },
-  heroKicker: {
-    id: 'yearInReview.hero.kicker',
-    defaultMessage: 'Year in review',
-    description: 'Small label above the page title in the hero banner',
+  introKicker: {
+    id: 'yearInReview.intro.kicker',
+    defaultMessage: 'Your year in review',
+    description: 'Small label above the big year on the first slide',
   },
-  heroGreeting: {
-    id: 'yearInReview.hero.greeting',
+  introGreeting: {
+    id: 'yearInReview.intro.greeting',
     defaultMessage: '{name}, here is how your year went.',
-    description: 'Greeting under the page title; name is the user\'s full name or username',
+    description: 'Greeting under the year on the first slide; name is the user\'s full name or username',
   },
-  heroGreetingAnonymous: {
-    id: 'yearInReview.hero.greeting.anonymous',
+  introGreetingAnonymous: {
+    id: 'yearInReview.intro.greeting.anonymous',
     defaultMessage: 'Here is how your year went.',
-    description: 'Greeting under the page title when the user\'s name is not known',
+    description: 'Greeting under the year on the first slide when the user\'s name is not known',
   },
-  heroHeadlineLabel: {
-    id: 'yearInReview.hero.headline.label',
-    defaultMessage: 'Highlight of your year',
-    description: 'Accessible label of the headline stat shown in the hero banner',
+  introHint: {
+    id: 'yearInReview.intro.hint',
+    defaultMessage: 'Tap, swipe or use the arrow keys to move through your year.',
+    description: 'How to move through the story, on the first slide',
   },
-  viewLabel: {
-    id: 'yearInReview.view.label',
-    defaultMessage: 'Display',
-    description: 'Accessible label of the buttons that switch between the grid and story views',
+  audienceLearner: {
+    id: 'yearInReview.audience.learner',
+    defaultMessage: 'Your learning',
+    description: 'Small label above the title of a learner stat slide',
   },
-  viewGrid: {
-    id: 'yearInReview.view.grid',
-    defaultMessage: 'All at once',
-    description: 'Button that shows every section on one page (grid view)',
+  audienceAuthor: {
+    id: 'yearInReview.audience.author',
+    defaultMessage: 'Your authoring',
+    description: 'Small label above the title of a course author stat slide',
   },
-  viewStory: {
-    id: 'yearInReview.view.story',
-    defaultMessage: 'Story',
-    description: 'Button that shows one section per screen (story view)',
+  audienceOther: {
+    id: 'yearInReview.audience.other',
+    defaultMessage: 'Your year',
+    description: 'Small label above the title of a stat slide whose audience this page has no label for (added by a plugin)',
+  },
+  statPosition: {
+    id: 'yearInReview.stat.position',
+    defaultMessage: '{index}/{total}',
+    description: 'Position of a stat slide among the stat slides, e.g. 3/8',
+  },
+  summaryTitle: {
+    id: 'yearInReview.summary.title',
+    defaultMessage: 'Your {year} at a glance',
+    description: 'Title of the last slide, which sums up every stat',
+  },
+  summaryThanks: {
+    id: 'yearInReview.summary.thanks',
+    defaultMessage: 'Thank you for learning with us in {year}.',
+    description: 'Closing line of the last slide',
   },
   storyRegion: {
     id: 'yearInReview.story.region',
-    defaultMessage: 'Your year, one section at a time',
-    description: 'Accessible label of the story view',
+    defaultMessage: 'story',
+    description: 'Screen reader role description of the story (a carousel of slides)',
   },
-  storyHint: {
-    id: 'yearInReview.story.hint',
-    defaultMessage: 'Use the arrow keys, the buttons or swipe to move between sections.',
-    description: 'Instructions for the story view',
-  },
-  storyPrevious: {
-    id: 'yearInReview.story.previous',
-    defaultMessage: 'Previous section',
-    description: 'Button that goes back one section in the story view',
-  },
-  storyNext: {
-    id: 'yearInReview.story.next',
-    defaultMessage: 'Next section',
-    description: 'Button that goes forward one section in the story view',
-  },
-  storyPosition: {
-    id: 'yearInReview.story.position',
-    defaultMessage: '{title}, section {index} of {total}',
-    description: 'Announced when the story view moves to another section',
-  },
-  storyGoTo: {
-    id: 'yearInReview.story.goTo',
-    defaultMessage: 'Go to section {index} of {total}: {title}',
-    description: 'Accessible label of a progress dot of the story view',
+  storyLabel: {
+    id: 'yearInReview.story.label',
+    defaultMessage: 'Your year in review',
+    description: 'Accessible name of the story',
   },
   storySlide: {
     id: 'yearInReview.story.slide',
-    defaultMessage: 'Section',
-    description: 'Screen reader role description of one screen of the story view',
+    defaultMessage: 'slide',
+    description: 'Screen reader role description of one slide of the story',
+  },
+  storyPosition: {
+    id: 'yearInReview.story.position',
+    defaultMessage: '{title}, slide {index} of {total}',
+    description: 'Accessible name of a slide, also announced when the story moves to it',
+  },
+  storyPrevious: {
+    id: 'yearInReview.story.previous',
+    defaultMessage: 'Previous slide',
+    description: 'Button (the back half of the story) that goes back one slide',
+  },
+  storyNext: {
+    id: 'yearInReview.story.next',
+    defaultMessage: 'Next slide',
+    description: 'Button (the forward half of the story) that goes to the next slide',
+  },
+  storyPause: {
+    id: 'yearInReview.story.pause',
+    defaultMessage: 'Pause the story',
+    description: 'Button that stops the slides from moving on by themselves',
+  },
+  storyPlay: {
+    id: 'yearInReview.story.play',
+    defaultMessage: 'Play the story',
+    description: 'Button that makes the slides move on by themselves',
+  },
+  storyReplay: {
+    id: 'yearInReview.story.replay',
+    defaultMessage: 'Watch again',
+    description: 'Button on the last slide that starts the story over',
   },
   chartPeriod: {
     id: 'yearInReview.chart.period',

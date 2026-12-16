@@ -6,14 +6,16 @@ export const statPropType = PropTypes.shape({
   audience: PropTypes.string,
   title: PropTypes.string,
   description: PropTypes.string,
+  background_image: PropTypes.string,
+  // eslint-disable-next-line react/forbid-prop-types
+  summary: PropTypes.object,
   // eslint-disable-next-line react/forbid-prop-types
   data: PropTypes.object.isRequired,
 });
 
-/** Props every card component receives: the stat, and whether it is its section's featured card. */
+/** Props every card component receives: the stat whose slide it fills. */
 export const cardPropTypes = {
   stat: statPropType.isRequired,
-  featured: PropTypes.bool,
 };
 
 export default statPropType;

@@ -8,6 +8,7 @@ import { messages as headerMessages } from '@edx/frontend-component-header';
 import { messages as footerMessages } from '@edx/frontend-component-footer';
 
 import appMessages from './i18n';
+import defaultToInstalledParagonTheme from './data/paragonTheme';
 import YearInReviewPage from './components/YearInReviewPage';
 import './index.scss';
 
@@ -27,7 +28,20 @@ subscribe(APP_INIT_ERROR, (error) => {
   root.render(<ErrorPage message={error.message} />);
 });
 
-initialize({
-  messages: [appMessages, headerMessages, footerMessages],
-  requireAuthenticatedUser: true,
-});
+async function start() {
+  const options = {
+    messages: [appMessages, headerMessages, footerMessages],
+    requireAuthenticatedUser: true,
+    handlers: { config: defaultToInstalledParagonTheme },
+  };
+  // Development only: `?fixture=1` renders the page with sample data, without an LMS or a login
+  // (see src/dev/fixture.js). The condition is false in production builds, so webpack drops this
+  // block and the fixture module is not part of the bundle.
+  if (process.env.NODE_ENV !== 'production' && new URLSearchParams(window.location.search).has('fixture')) {
+    const { applyFixture } = await import(/* webpackChunkName: "dev-fixture" */ './dev/fixture');
+    applyFixture(options);
+  }
+  initialize(options);
+}
+
+start();

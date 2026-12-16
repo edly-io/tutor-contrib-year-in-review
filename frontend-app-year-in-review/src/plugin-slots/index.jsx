@@ -15,8 +15,8 @@ export const SLOT_IDS = {
   animations: 'org.openedx.frontend.year_in_review.animations.v1',
   header: 'org.openedx.frontend.year_in_review.header.v1',
   hero: 'org.openedx.frontend.year_in_review.hero.v1',
-  section: 'org.openedx.frontend.year_in_review.section.v1',
   statCard: 'org.openedx.frontend.year_in_review.stat_card.v1',
+  summary: 'org.openedx.frontend.year_in_review.summary.v1',
   footer: 'org.openedx.frontend.year_in_review.footer.v1',
 };
 
@@ -46,18 +46,38 @@ export const HeaderSlot = ({ review = null, embedded = false }) => (
   </PluginSlot>
 );
 
-/** Hero banner: title with the year, greeting, headline stat. */
-export const HeroSlot = ({ review, headline = null, children = null }) => (
-  <PluginSlot id={SLOT_IDS.hero} pluginProps={{ review, headline }}>{children}</PluginSlot>
+/**
+ * Content of the intro slide (over its background): logo, the year, greeting. `stats` are the
+ * stats that get a slide; `headline` is the first one with a positive number, or null.
+ */
+export const HeroSlot = ({
+  review, stats = [], headline = null, children = null,
+}) => (
+  <PluginSlot id={SLOT_IDS.hero} pluginProps={{ review, stats, headline }}>{children}</PluginSlot>
 );
 
-export const SectionSlot = ({ audience, stats, children = null }) => (
-  <PluginSlot id={SLOT_IDS.section} pluginProps={{ audience, stats }}>{children}</PluginSlot>
+/**
+ * Content of a stat's slide (over its background): kicker, title, description and the stat's
+ * card (see `components/cards/registry.js`). `index` and `total` count the stat slides.
+ */
+export const StatCardSlot = ({
+  stat, index = 0, total = 1, children = null,
+}) => (
+  <PluginSlot id={SLOT_IDS.statCard} pluginProps={{ stat, index, total }}>{children}</PluginSlot>
 );
 
-export const StatCardSlot = ({ stat, children = null }) => (
-  <PluginSlot id={SLOT_IDS.statCard} pluginProps={{ stat }}>{children}</PluginSlot>
-);
+/**
+ * Content of the summary slide: logo, the year and one line per stat `summary` (`summaries`:
+ * `{ id, type, label, value, unit }`), and the replay button (`replay()` restarts the story).
+ */
+export const SummarySlot = ({
+  review, stats = [], summaries = [], replay = undefined, children = null,
+}) => {
+  const pluginProps = {
+    review, stats, summaries, replay,
+  };
+  return <PluginSlot id={SLOT_IDS.summary} pluginProps={pluginProps}>{children}</PluginSlot>;
+};
 
 /** The Open edX site footer; not rendered (by default) when the page is embedded. */
 export const FooterSlot = ({ review = null, embedded = false }) => (
@@ -71,9 +91,17 @@ const statShape = PropTypes.shape({ id: PropTypes.string, type: PropTypes.string
 
 AnimationSlot.propTypes = { level: PropTypes.string, children: PropTypes.node };
 HeaderSlot.propTypes = { review: reviewShape, embedded: PropTypes.bool };
-HeroSlot.propTypes = { review: reviewShape.isRequired, headline: statShape, children: PropTypes.node };
-SectionSlot.propTypes = {
-  audience: PropTypes.string.isRequired, stats: PropTypes.arrayOf(statShape).isRequired, children: PropTypes.node,
+HeroSlot.propTypes = {
+  review: reviewShape.isRequired, stats: PropTypes.arrayOf(statShape), headline: statShape, children: PropTypes.node,
 };
-StatCardSlot.propTypes = { stat: statShape.isRequired, children: PropTypes.node };
+StatCardSlot.propTypes = {
+  stat: statShape.isRequired, index: PropTypes.number, total: PropTypes.number, children: PropTypes.node,
+};
+SummarySlot.propTypes = {
+  review: reviewShape.isRequired,
+  stats: PropTypes.arrayOf(statShape),
+  summaries: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string, label: PropTypes.string })),
+  replay: PropTypes.func,
+  children: PropTypes.node,
+};
 FooterSlot.propTypes = { review: reviewShape, embedded: PropTypes.bool };

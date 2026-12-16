@@ -3,8 +3,7 @@ import { m } from 'framer-motion';
 import { useIntl } from '@edx/frontend-platform/i18n';
 
 import messages from '../../messages';
-import { onView, useAnimation, withParent } from '../../animations';
-import CardFrame from './CardFrame';
+import { onMount, useAnimation, withParent } from '../../animations';
 import { cardPropTypes } from './propTypes';
 
 const isMonth = (label) => /^\d{4}-\d{2}$/.test(label);
@@ -18,8 +17,9 @@ export const formatLabel = (intl, label, month = 'narrow') => (isMonth(String(la
  * Bars that grow from the baseline. The chart itself is decorative (`aria-hidden`); a visually
  * hidden table carries the same numbers for assistive technology.
  */
-const BarsCard = ({ stat, featured = false }) => {
+const BarsCard = ({ stat }) => {
   const intl = useIntl();
+  const item = useAnimation('slideItem');
   const bars = useAnimation('bars');
   const bar = useAnimation('bar');
   const { labels = [], values = [], highlight_index: highlightIndex } = stat.data;
@@ -27,9 +27,9 @@ const BarsCard = ({ stat, featured = false }) => {
   const peak = Number.isInteger(highlightIndex) && values[highlightIndex] !== undefined ? highlightIndex : null;
 
   return (
-    <CardFrame stat={stat} featured={featured} wide>
+    <m.div className="yir-stat yir-stat--bars" {...withParent(item)}>
       <div className="yir-bars-chart" aria-hidden="true">
-        <m.div className="yir-bars" {...onView(bars, { amount: 0.4 })}>
+        <m.div className="yir-bars" {...onMount(bars)}>
           {values.map((value, index) => (
             <div
               // eslint-disable-next-line react/no-array-index-key
@@ -69,14 +69,14 @@ const BarsCard = ({ stat, featured = false }) => {
         </tbody>
       </table>
       {peak !== null && (
-        <p className="yir-card__meta">
+        <p className="yir-stat__meta">
           {intl.formatMessage(messages.chartPeak, {
             label: formatLabel(intl, labels[peak] ?? '', 'long'),
             count: intl.formatNumber(values[peak]),
           })}
         </p>
       )}
-    </CardFrame>
+    </m.div>
   );
 };
 

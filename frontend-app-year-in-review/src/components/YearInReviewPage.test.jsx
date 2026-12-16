@@ -1,15 +1,19 @@
 import React from 'react';
 import {
-  fireEvent, render, screen, within,
+  act, fireEvent, render, screen, within,
 } from '@testing-library/react';
+import { mergeConfig } from '@edx/frontend-platform';
 import { IntlProvider } from '@edx/frontend-platform/i18n';
 
-import YearInReviewPage, { groupByAudience, visibleStats } from './YearInReviewPage';
-import { pickHeadline } from './Hero';
+import YearInReviewPage, { visibleStats } from './YearInReviewPage';
+import { pickHeadline } from './slides/IntroSlide';
 import useYearInReview from '../data/useYearInReview';
 import { isEmbedded } from '../data/embed';
+import DEFAULT_ANIMATIONS from '../animations/defaults';
 
 jest.mock('../data/useYearInReview');
+// The illustrations load lazily (tested in src/illustrations); the slides only say which one.
+jest.mock('../illustrations', () => ({ ...jest.requireActual('../illustrations'), Illustration: () => null }));
 jest.mock('../data/embed', () => ({ isEmbedded: jest.fn(() => false) }));
 jest.mock('@openedx/frontend-plugin-framework', () => ({
   // Render the slot's default content, as when no plugin is configured.
@@ -20,6 +24,10 @@ jest.mock('@edx/frontend-component-footer', () => ({
   FooterSlot: function SiteFooter() { return <div data-testid="site-footer" />; },
 }));
 
+// jsdom has no PointerEvent: without it pointer events would carry no coordinates.
+if (!window.PointerEvent) { window.PointerEvent = MouseEvent; }
+
+const timer = DEFAULT_ANIMATIONS.storyTimer;
 const renderPage = () => render(<IntlProvider locale="en"><YearInReviewPage /></IntlProvider>);
 
 const review = {
@@ -28,14 +36,21 @@ const review = {
   pending: [],
   stats: [
     {
-      id: 'units_completed', type: 'number', audience: 'learner', title: 'Learning activities completed', data: { value: 42 },
+      id: 'units_completed',
+      type: 'number',
+      audience: 'learner',
+      title: 'Learning activities completed',
+      data: { value: 42 },
+      summary: { label: 'Learning activities completed', value: 42 },
     },
     {
       id: 'courses_enrolled',
       type: 'list',
       audience: 'learner',
       title: 'Courses you joined',
+      background_image: 'https://cdn.example.com/courses.jpg',
       data: { value: 3, items: [{ id: 'c1', label: 'Intro' }] },
+      summary: { label: 'Courses you joined', value: 3 },
     },
     {
       id: 'activity_by_month',
@@ -43,229 +58,382 @@ const review = {
       audience: 'learner',
       title: 'Activity by month',
       data: { labels: ['2026-01', '2026-02'], values: [4, 9], highlight_index: 1 },
+      summary: null,
     },
     {
-      id: 'mystery', type: 'unknown-type', audience: 'author', title: 'Something new', data: { value: 7 },
+      id: 'speeches_given',
+      type: 'radar',
+      audience: 'author',
+      title: 'Speeches given',
+      data: { value: 7, unit: 'days' },
+      summary: { label: 'Speeches given', value: 7, unit: 'days' },
     },
   ],
 };
+const SLIDE_COUNT = review.stats.length + 2;
 
 const loaded = (overrides = {}, polling = false) => {
   useYearInReview.mockReturnValue({ status: 'loaded', review: { ...review, ...overrides }, polling });
 };
+const story = () => screen.getByRole('region', { name: 'Your year in review' });
+const currentSlide = () => screen.getByRole('group', { name: /slide \d+ of \d+/ });
+const expectSlide = (title, index) => {
+  expect(currentSlide()).toHaveAccessibleName(`${title}, slide ${index} of ${SLIDE_COUNT}`);
+};
+const tick = (ms) => act(() => { jest.advanceTimersByTime(ms); });
 
 describe('YearInReviewPage', () => {
   beforeEach(() => {
     isEmbedded.mockReturnValue(false);
-  });
-
-  it('renders the hero and a card per stat, grouped by audience, with a fallback for unknown types', () => {
-    loaded();
-    renderPage();
-    // The counting digits are aria-hidden: the heading's name has the final year.
-    expect(screen.getByRole('heading', { level: 1, name: 'Your 2026 in review' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Your learning' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Your authoring' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 3, name: 'Learning activities completed' })).toBeInTheDocument();
-    expect(screen.getByText('Intro')).toBeInTheDocument();
-    expect(screen.getByText('and 2 more')).toBeInTheDocument();
-    expect(screen.getByText('Something new')).toBeInTheDocument();
-  });
-
-  it('gives screen readers the final numbers and a table behind the chart', () => {
-    loaded();
-    const { container } = renderPage();
-    const card = container.querySelector('[data-stat-id="units_completed"]');
-    expect(within(card).getByText('42')).toHaveClass('yir-count__final');
-    expect(container.querySelector('.yir-bars-chart')).toHaveAttribute('aria-hidden', 'true');
-    const table = screen.getByRole('table', { name: 'Activity by month' });
-    expect(within(table).getByRole('rowheader', { name: 'February' })).toBeInTheDocument();
-    expect(within(table).getByRole('cell', { name: '9' })).toBeInTheDocument();
-    expect(screen.getByText('Busiest: February (9)')).toBeInTheDocument();
-  });
-
-  it('shows the headline stat in the hero', () => {
-    loaded();
-    renderPage();
-    const headline = screen.getByRole('group', { name: 'Highlight of your year' });
-    expect(within(headline).getByText('Learning activities completed')).toBeInTheDocument();
-  });
-
-  it('features the first card of a section', () => {
-    loaded();
-    const { container } = renderPage();
-    expect(container.querySelector('[data-stat-id="units_completed"]')).toHaveClass('yir-card--featured');
-    expect(container.querySelector('[data-stat-id="courses_enrolled"]')).not.toHaveClass('yir-card--featured');
-  });
-
-  it('does not render cards for empty stats, nor sections left without cards', () => {
-    loaded({
-      stats: [
-        ...review.stats.slice(0, 1),
-        {
-          id: 'courses_passed', type: 'number', audience: 'learner', title: 'Courses passed', data: { value: 0 },
-        },
-        {
-          id: 'course_team_roles', type: 'list', audience: 'author', title: 'Course teams', data: { value: 0, items: [] },
-        },
-        {
-          id: 'activity_heatmap', type: 'heatmap', audience: 'author', title: 'Calendar', data: { days: {} },
-        },
-      ],
+    mergeConfig({
+      SITE_NAME: 'My Campus', LOGO_URL: '/logo.svg', LOGO_WHITE_URL: '/logo-white.svg',
     });
-    renderPage();
-    expect(screen.getByRole('heading', { level: 3, name: 'Learning activities completed' })).toBeInTheDocument();
-    expect(screen.queryByText('Courses passed')).toBeNull();
-    expect(screen.queryByText('Course teams')).toBeNull();
-    expect(screen.queryByText('Calendar')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Your authoring' })).toBeNull();
-    // A single section: no grid/story switch.
-    expect(screen.queryByRole('button', { name: /story/i })).toBeNull();
+    document.documentElement.removeAttribute('dir');
   });
 
-  it('says there is nothing to show when every stat is empty', () => {
-    loaded({ stats: [{ id: 'a', type: 'number', data: { value: 0 } }] });
-    renderPage();
-    expect(screen.getByText('No activity to show for 2026 yet.')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+  describe('slides', () => {
+    beforeEach(() => loaded({ theme: { animations: 'off' } }));
+
+    it('starts on the intro: the year, the platform logo for a dark background, one progress segment per slide', () => {
+      const { container } = renderPage();
+      expect(screen.getByRole('heading', { level: 1, name: 'Your 2026 in review' })).toBeInTheDocument();
+      expectSlide('Your 2026 in review', 1);
+      expect(within(currentSlide()).getByRole('img', { name: 'My Campus' })).toHaveAttribute('src', '/logo-white.svg');
+      expect(container.querySelectorAll('.yir-progress__segment')).toHaveLength(SLIDE_COUNT);
+      expect(container.querySelector('.yir-slide--intro')).toHaveAttribute('data-illustration', 'intro');
+      expect(screen.getByRole('button', { name: 'Previous slide' })).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('shows one stat per slide, with its card from the registry and final values for screen readers', () => {
+      renderPage();
+      fireEvent.click(screen.getByRole('button', { name: 'Next slide' }));
+      expectSlide('Learning activities completed', 2);
+      const slide = currentSlide();
+      expect(within(slide).getByRole('heading', { level: 2, name: 'Learning activities completed' })).toBeInTheDocument();
+      expect(within(slide).getByText('42')).toBeInTheDocument();
+      expect(within(slide).getByText('Your learning')).toBeInTheDocument();
+      expect(within(slide).getByText('1/4')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Next slide' }));
+      expect(within(currentSlide()).getByText('Intro')).toHaveClass('yir-chip');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Next slide' }));
+      const table = within(currentSlide()).getByRole('table', { name: 'Activity by month' });
+      expect(within(table).getByRole('rowheader', { name: 'February' })).toBeInTheDocument();
+      expect(within(currentSlide()).getByText('Busiest: February (9)')).toBeInTheDocument();
+
+      // A type without a card: the generic card.
+      fireEvent.click(screen.getByRole('button', { name: 'Next slide' }));
+      expect(within(currentSlide()).getByText('7')).toBeInTheDocument();
+      expect(within(currentSlide()).getByText('days')).toBeInTheDocument();
+      expect(within(currentSlide()).getByText('Your authoring')).toBeInTheDocument();
+    });
+
+    it('uses the stat picture, else the illustration of its id, then of its type, then the default one', () => {
+      renderPage();
+      const background = () => currentSlide().querySelector('.yir-slide');
+      fireEvent.keyDown(story(), { key: 'ArrowRight' });
+      expect(background()).toHaveAttribute('data-illustration', 'id:units_completed');
+      fireEvent.keyDown(story(), { key: 'ArrowRight' });
+      const slide = background();
+      expect(slide).toHaveAttribute('data-background', 'image');
+      expect(slide.querySelector('img.yir-slide__image')).toHaveAttribute('src', 'https://cdn.example.com/courses.jpg');
+      // The picture fails: the slide falls back to its illustration.
+      fireEvent.error(slide.querySelector('img.yir-slide__image'));
+      expect(background()).toHaveAttribute('data-illustration', 'id:courses_enrolled');
+      expect(background()).toHaveAttribute('data-background', 'illustration');
+      fireEvent.keyDown(story(), { key: 'ArrowRight' });
+      expect(background()).toHaveAttribute('data-illustration', 'id:activity_by_month');
+      fireEvent.keyDown(story(), { key: 'ArrowRight' });
+      expect(background()).toHaveAttribute('data-illustration', 'default');
+    });
+
+    it('moves with the arrow keys, Home and End, also when nothing has the focus', () => {
+      renderPage();
+      fireEvent.keyDown(story(), { key: 'ArrowRight' });
+      expectSlide('Learning activities completed', 2);
+      fireEvent.keyDown(story(), { key: 'ArrowLeft' });
+      expectSlide('Your 2026 in review', 1);
+      fireEvent.keyDown(story(), { key: 'End' });
+      expectSlide('Your 2026 at a glance', SLIDE_COUNT);
+      expect(screen.getByRole('button', { name: 'Next slide' })).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.keyDown(window, { key: 'Home' });
+      expectSlide('Your 2026 in review', 1);
+      // Modified keys are left to the browser.
+      fireEvent.keyDown(story(), { key: 'ArrowRight', altKey: true });
+      expectSlide('Your 2026 in review', 1);
+    });
+
+    it('flips left and right in right-to-left pages', () => {
+      document.documentElement.setAttribute('dir', 'rtl');
+      renderPage();
+      fireEvent.keyDown(story(), { key: 'ArrowLeft' });
+      expectSlide('Learning activities completed', 2);
+      fireEvent.keyDown(story(), { key: 'ArrowRight' });
+      expectSlide('Your 2026 in review', 1);
+    });
+
+    it('moves with swipes, but not with vertical drags or holds', () => {
+      renderPage();
+      const next = screen.getByRole('button', { name: 'Next slide' });
+      fireEvent.pointerDown(next, { clientX: 300, clientY: 100 });
+      fireEvent.pointerUp(next, { clientX: 100, clientY: 110 });
+      expectSlide('Learning activities completed', 2);
+      // The click that follows a swipe is not also a tap.
+      fireEvent.click(next);
+      expectSlide('Learning activities completed', 2);
+      fireEvent.pointerDown(next, { clientX: 100, clientY: 100 });
+      fireEvent.pointerUp(next, { clientX: 320, clientY: 100 });
+      expectSlide('Your 2026 in review', 1);
+      fireEvent.pointerDown(next, { clientX: 100, clientY: 100 });
+      fireEvent.pointerUp(next, { clientX: 140, clientY: 400 });
+      fireEvent.click(next);
+      expectSlide('Learning activities completed', 2);
+    });
+
+    it('ends on a summary of every stat summary, custom stats included, with the logo and a replay', () => {
+      const { container } = renderPage();
+      fireEvent.keyDown(story(), { key: 'End' });
+      const slide = currentSlide();
+      expect(within(slide).getByRole('heading', { level: 2, name: 'Your 2026 at a glance' })).toBeInTheDocument();
+      expect(within(slide).getByText('2026')).toBeInTheDocument();
+      const items = within(slide).getAllByRole('listitem');
+      expect(items.map((item) => item.textContent)).toEqual([
+        'Learning activities completed42',
+        'Courses you joined3',
+        'Speeches given7days',
+      ]);
+      expect(container.querySelector('.yir-slide--summary')).toHaveClass('yir-slide--light');
+      expect(within(slide).getByRole('img', { name: 'My Campus' })).toHaveAttribute('src', '/logo.svg');
+      fireEvent.click(within(slide).getByRole('button', { name: 'Watch again' }));
+      expectSlide('Your 2026 in review', 1);
+    });
+
+    it('stays on the same slide when stats that were pending arrive', () => {
+      const { rerender } = renderPage();
+      fireEvent.keyDown(story(), { key: 'ArrowRight' });
+      fireEvent.keyDown(story(), { key: 'ArrowRight' });
+      expect(currentSlide()).toHaveAccessibleName('Courses you joined, slide 3 of 6');
+      loaded({
+        theme: { animations: 'off' },
+        stats: [{
+          id: 'first', type: 'number', title: 'New first', data: { value: 1 },
+        }, ...review.stats],
+      });
+      rerender(<IntlProvider locale="en"><YearInReviewPage /></IntlProvider>);
+      expect(currentSlide()).toHaveAccessibleName('Courses you joined, slide 4 of 7');
+    });
   });
 
-  it('shows the pending notice only while polling', () => {
-    loaded({ pending: ['library_publishes'] }, true);
-    const { unmount } = renderPage();
-    expect(screen.getByText(/still being prepared/)).toBeInTheDocument();
-    unmount();
+  describe('autoplay', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
 
-    // After the last poll the stat is still pending, but the notice is gone.
-    loaded({ pending: ['library_publishes'] }, false);
-    renderPage();
-    expect(screen.queryByText(/still being prepared/)).toBeNull();
-  });
+    it('moves on after each slide duration and stays on the summary', () => {
+      loaded();
+      renderPage();
+      expectSlide('Your 2026 in review', 1);
+      tick(timer.intro * 1000 - 50);
+      expectSlide('Your 2026 in review', 1);
+      tick(100);
+      expectSlide('Learning activities completed', 2);
+      tick(timer.number * 1000);
+      expectSlide('Courses you joined', 3);
+      tick(timer.list * 1000);
+      expectSlide('Activity by month', 4);
+      tick(timer.bars * 1000);
+      expectSlide('Speeches given', 5);
+      tick(timer.default * 1000);
+      expectSlide('Your 2026 at a glance', SLIDE_COUNT);
+      tick(60000);
+      expectSlide('Your 2026 at a glance', SLIDE_COUNT);
+    });
 
-  it('does not claim the year is empty while stats are still being computed', () => {
-    loaded({ stats: [], pending: ['library_publishes'] }, true);
-    renderPage();
-    expect(screen.queryByText(/No activity/)).toBeNull();
-  });
+    it('pauses while the pointer is over the story', () => {
+      loaded();
+      renderPage();
+      fireEvent.pointerEnter(story());
+      tick(timer.intro * 3000);
+      expectSlide('Your 2026 in review', 1);
+      expect(story()).toHaveAttribute('data-playing', 'false');
+      fireEvent.pointerLeave(story());
+      tick(timer.intro * 1000);
+      expectSlide('Learning activities completed', 2);
+    });
 
-  it('says when the review is not available', () => {
-    useYearInReview.mockReturnValue({ status: 'loaded', review: { available: false }, polling: false });
-    renderPage();
-    expect(screen.getByText(/not available right now/)).toBeInTheDocument();
-  });
+    it('pauses while pressed and held, and keeps the time already spent', () => {
+      loaded();
+      renderPage();
+      tick(2000);
+      const next = screen.getByRole('button', { name: 'Next slide' });
+      fireEvent.pointerDown(next, { clientX: 10, clientY: 10 });
+      tick(timer.intro * 2000);
+      expectSlide('Your 2026 in review', 1);
+      fireEvent.pointerUp(next, { clientX: 10, clientY: 10 });
+      fireEvent.click(next); // the release of a hold is not a tap
+      expectSlide('Your 2026 in review', 1);
+      tick(timer.intro * 1000 - 2000 + 10);
+      expectSlide('Learning activities completed', 2);
+    });
 
-  it('shows an error', () => {
-    useYearInReview.mockReturnValue({ status: 'error', review: null, polling: false });
-    renderPage();
-    expect(screen.getByText(/could not load/)).toBeInTheDocument();
-  });
+    it('pauses while it has the keyboard focus', () => {
+      loaded();
+      renderPage();
+      fireEvent.keyDown(window, { key: 'Tab' });
+      act(() => screen.getByRole('button', { name: 'Next slide' }).focus());
+      tick(timer.intro * 2000);
+      expectSlide('Your 2026 in review', 1);
+      act(() => screen.getByRole('button', { name: 'Next slide' }).blur());
+      tick(timer.intro * 1000);
+      expectSlide('Learning activities completed', 2);
+    });
 
-  describe('layout', () => {
-    it('has the Open edX header and footer on a full page', () => {
+    it('stops and starts with the pause button', () => {
+      loaded();
+      renderPage();
+      fireEvent.click(screen.getByRole('button', { name: 'Pause the story' }));
+      tick(timer.intro * 3000);
+      expectSlide('Your 2026 in review', 1);
+      fireEvent.click(screen.getByRole('button', { name: 'Play the story' }));
+      tick(timer.intro * 1000);
+      expectSlide('Learning activities completed', 2);
+    });
+
+    it('announces slides only when the story is not playing by itself', () => {
       loaded();
       const { container } = renderPage();
-      expect(screen.getByTestId('site-header')).toBeInTheDocument();
-      expect(screen.getByTestId('site-footer')).toBeInTheDocument();
-      expect(container.querySelector('.year-in-review')).toHaveAttribute('data-embedded', 'false');
-      expect(screen.getByRole('main')).toHaveAttribute('id', 'main');
+      const live = container.querySelector('[aria-live]');
+      expect(live).toHaveAttribute('aria-live', 'off');
+      fireEvent.click(screen.getByRole('button', { name: 'Pause the story' }));
+      expect(live).toHaveAttribute('aria-live', 'polite');
+      fireEvent.click(screen.getByRole('button', { name: 'Next slide' }));
+      expect(live).toHaveTextContent('Learning activities completed, slide 2 of 6');
     });
 
-    it('has no header or footer when embedded', () => {
-      isEmbedded.mockReturnValue(true);
-      loaded();
+    it.each(['reduced', 'off'])('does not play by itself with %s motion, until asked to', (animations) => {
+      loaded({ theme: { animations } });
       const { container } = renderPage();
-      expect(screen.queryByTestId('site-header')).toBeNull();
-      expect(screen.queryByTestId('site-footer')).toBeNull();
-      expect(container.querySelector('.year-in-review')).toHaveClass('year-in-review--embedded');
+      expect(container.querySelector('.year-in-review')).toHaveAttribute('data-animations', animations);
+      tick(timer.intro * 4000);
+      expectSlide('Your 2026 in review', 1);
+      // Final numbers only, no counting digits.
+      expect(container.querySelector('.yir-count__digits')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Play the story' }));
+      tick(timer.intro * 1000);
+      expectSlide('Learning activities completed', 2);
+    });
+  });
+
+  describe('logos and theme', () => {
+    it('uses the theme logo when set, on dark and light slides', () => {
+      loaded({ theme: { animations: 'off', logo_url: 'https://cdn.example.com/logo.svg' } });
+      renderPage();
+      expect(within(currentSlide()).getByRole('img', { name: 'My Campus' }))
+        .toHaveAttribute('src', 'https://cdn.example.com/logo.svg');
+      fireEvent.keyDown(story(), { key: 'End' });
+      expect(within(currentSlide()).getByRole('img', { name: 'My Campus' }))
+        .toHaveAttribute('src', 'https://cdn.example.com/logo.svg');
     });
 
-    it('applies the theme as CSS variables, the logo and the hero image', () => {
+    it('applies the theme as CSS variables and its hero image to the intro; a dark background makes the summary dark', () => {
       loaded({
         theme: {
-          primary: '#772432', logo_url: 'https://cdn.example.com/logo.svg', hero_image_url: '/hero.jpg',
+          animations: 'off', primary: '#772432', background: '#101010', hero_image_url: '/hero.jpg',
         },
       });
       const { container } = renderPage();
       const root = container.querySelector('.year-in-review');
       expect(root.style.getPropertyValue('--yir-primary')).toBe('#772432');
       expect(root.style.getPropertyValue('--yir-on-primary')).toBe('var(--pgn-color-white)');
-      expect(container.querySelector('.yir-hero__logo')).toHaveAttribute('src', 'https://cdn.example.com/logo.svg');
-      expect(container.querySelector('.yir-hero__image')).toHaveAttribute('src', '/hero.jpg');
+      expect(container.querySelector('.yir-slide--intro img.yir-slide__image')).toHaveAttribute('src', '/hero.jpg');
+      fireEvent.keyDown(story(), { key: 'End' });
+      expect(container.querySelector('.yir-slide--summary')).toHaveClass('yir-slide--dark');
+      expect(within(currentSlide()).getByRole('img', { name: 'My Campus' })).toHaveAttribute('src', '/logo-white.svg');
     });
-
-    it.each([['off', 'off'], ['reduced', 'reduced'], [undefined, 'full']])(
-      'uses the theme animations level %s',
-      (animations, level) => {
-        loaded({ theme: animations ? { animations } : {} });
-        const { container } = renderPage();
-        expect(container.querySelector('.year-in-review')).toHaveAttribute('data-animations', level);
-        // Final numbers only, without counting digits, unless motion is full.
-        expect(Boolean(container.querySelector('.yir-count__digits'))).toBe(level === 'full');
-        expect(Boolean(screen.queryAllByTestId('confetti').length)).toBe(level === 'full');
-      },
-    );
   });
 
-  describe('story mode', () => {
-    const openStory = () => {
-      loaded();
+  describe('layout', () => {
+    it('has the Open edX header and footer on a full page', () => {
+      loaded({ theme: { animations: 'off' } });
+      const { container } = renderPage();
+      expect(screen.getByTestId('site-header')).toBeInTheDocument();
+      expect(screen.getByTestId('site-footer')).toBeInTheDocument();
+      expect(container.querySelector('.year-in-review')).toHaveAttribute('data-embedded', 'false');
+      expect(screen.getByRole('main')).toHaveAttribute('id', 'main');
+      expect(container.querySelector('.yir-viewport .yir-stage .yir-story')).toBeInTheDocument();
+    });
+
+    it('has no header or footer when embedded: only the story', () => {
+      isEmbedded.mockReturnValue(true);
+      loaded({ theme: { animations: 'off' } });
+      const { container } = renderPage();
+      expect(screen.queryByTestId('site-header')).toBeNull();
+      expect(screen.queryByTestId('site-footer')).toBeNull();
+      expect(container.querySelector('.year-in-review')).toHaveClass('year-in-review--embedded');
+      expect(container.querySelector('.yir-stage .yir-story')).toBeInTheDocument();
+    });
+  });
+
+  describe('states', () => {
+    it('leaves out empty stats', () => {
+      loaded({
+        theme: { animations: 'off' },
+        stats: [
+          review.stats[0],
+          {
+            id: 'courses_passed', type: 'number', title: 'Courses passed', data: { value: 0 },
+          },
+          {
+            id: 'activity_heatmap', type: 'heatmap', title: 'Calendar', data: { days: {} },
+          },
+        ],
+      });
+      const { container } = renderPage();
+      expect(container.querySelectorAll('.yir-progress__segment')).toHaveLength(3);
+    });
+
+    it('says there is nothing to show when every stat is empty, without a summary', () => {
+      loaded({ theme: { animations: 'off' }, stats: [{ id: 'a', type: 'number', data: { value: 0 } }] });
+      const { container } = renderPage();
+      expect(screen.getByText('No activity to show for 2026 yet.')).toBeInTheDocument();
+      expect(container.querySelectorAll('.yir-progress__segment')).toHaveLength(1);
+      expect(screen.queryByRole('button', { name: /the story/ })).toBeNull();
+    });
+
+    it('shows the pending notice only while polling', () => {
+      loaded({ pending: ['library_publishes'], theme: { animations: 'off' } }, true);
+      const { unmount } = renderPage();
+      expect(screen.getByRole('status')).toHaveTextContent(/still being prepared/);
+      unmount();
+
+      loaded({ pending: ['library_publishes'], theme: { animations: 'off' } }, false);
       renderPage();
-      fireEvent.click(screen.getByRole('button', { name: 'Story' }));
-    };
-
-    it('shows one section at a time with progress dots', () => {
-      openStory();
-      expect(screen.getByRole('button', { name: 'Story' })).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.getByRole('heading', { level: 2, name: 'Your learning' })).toBeInTheDocument();
-      expect(screen.queryByRole('heading', { level: 2, name: 'Your authoring' })).toBeNull();
-      expect(screen.getByRole('button', { name: 'Go to section 1 of 2: Your learning' }))
-        .toHaveAttribute('aria-current', 'step');
-      expect(screen.getByRole('button', { name: 'Previous section' })).toBeDisabled();
+      expect(screen.queryByText(/still being prepared/)).toBeNull();
     });
 
-    it('moves with the buttons, the dots and the arrow keys', async () => {
-      openStory();
-      fireEvent.click(screen.getByRole('button', { name: 'Next section' }));
-      expect(await screen.findByRole('heading', { level: 2, name: 'Your authoring' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Go to section 2 of 2: Your authoring' }))
-        .toHaveAttribute('aria-current', 'step');
-
-      const region = screen.getByRole('region', { name: 'Your year, one section at a time' });
-      fireEvent.keyDown(region, { key: 'ArrowLeft' });
-      expect(await screen.findByRole('heading', { level: 2, name: 'Your learning' })).toBeInTheDocument();
-      fireEvent.keyDown(region, { key: 'End' });
-      expect(await screen.findByRole('heading', { level: 2, name: 'Your authoring' })).toBeInTheDocument();
-      fireEvent.keyDown(region, { key: 'Home' });
-      expect(await screen.findByRole('heading', { level: 2, name: 'Your learning' })).toBeInTheDocument();
-
-      fireEvent.click(screen.getByRole('button', { name: 'Go to section 2 of 2: Your authoring' }));
-      expect(await screen.findByRole('heading', { level: 2, name: 'Your authoring' })).toBeInTheDocument();
-      expect(screen.getByText('Your authoring, section 2 of 2')).toBeInTheDocument();
+    it('does not claim the year is empty while stats are still being computed', () => {
+      loaded({ stats: [], pending: ['library_publishes'], theme: { animations: 'off' } }, true);
+      renderPage();
+      expect(screen.queryByText(/No activity/)).toBeNull();
     });
 
-    it('moves with swipes', async () => {
-      // jsdom has no PointerEvent: without it the events would carry no coordinates.
-      window.PointerEvent = window.PointerEvent || class PointerEvent extends MouseEvent {};
-      openStory();
-      const viewport = document.querySelector('.yir-story__viewport');
-      fireEvent.pointerDown(viewport, { clientX: 300, clientY: 100 });
-      fireEvent.pointerUp(viewport, { clientX: 100, clientY: 110 });
-      expect(await screen.findByRole('heading', { level: 2, name: 'Your authoring' })).toBeInTheDocument();
+    it('shows a spinner while loading', () => {
+      useYearInReview.mockReturnValue({ status: 'loading', review: null, polling: false });
+      renderPage();
+      expect(screen.getByText('Gathering your year...')).toBeInTheDocument();
     });
 
-    it('goes back to the grid', () => {
-      openStory();
-      fireEvent.click(screen.getByRole('button', { name: 'All at once' }));
-      expect(screen.getByRole('heading', { level: 2, name: 'Your learning' })).toBeInTheDocument();
-      expect(screen.getByRole('heading', { level: 2, name: 'Your authoring' })).toBeInTheDocument();
+    it('says when the review is not available', () => {
+      useYearInReview.mockReturnValue({ status: 'loaded', review: { available: false }, polling: false });
+      renderPage();
+      expect(screen.getByText(/not available right now/)).toBeInTheDocument();
     });
-  });
-});
 
-describe('groupByAudience', () => {
-  it('keeps API order and defaults to learner', () => {
-    expect(groupByAudience([{ id: 'a' }, { id: 'b', audience: 'author' }, { id: 'c', audience: 'learner' }]))
-      .toEqual([['learner', [{ id: 'a' }, { id: 'c', audience: 'learner' }]], ['author', [{ id: 'b', audience: 'author' }]]]);
+    it('shows an error', () => {
+      useYearInReview.mockReturnValue({ status: 'error', review: null, polling: false });
+      renderPage();
+      expect(screen.getByText(/could not load/)).toBeInTheDocument();
+    });
   });
 });
 

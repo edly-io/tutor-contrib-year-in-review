@@ -183,10 +183,29 @@ Rules:
 
 ## Customizing the UI
 
-The MFE is built from Paragon 23 components and design tokens (`--pgn-*`), so your brand package
-(`@edx/brand`, set with tutor-mfe like for the other MFEs) restyles it. On top of that, everything
-below can be changed without forking it; the theme and the animations need no rebuild of the
-`mfe` image when set from the site settings.
+The MFE shows the review as a story: full-screen slides, one at a time, like the "wrapped" stories
+of music and fitness apps. It is built from Paragon 23 components and design tokens (`--pgn-*`), so
+the platform's brand restyles it; the theme, the slot plugins and the animation overrides below
+change it further without a fork, and the theme and animations need no rebuild of the `mfe` image
+when set from the site settings.
+
+### Paragon and brand styles
+
+Like the other Paragon 23 MFEs, the app does not compile Paragon's CSS into its bundle:
+frontend-platform's `AppProvider` adds the Paragon and brand stylesheets to the page at runtime,
+from the MFE config `PARAGON_THEME_URLS`. Without that setting it loads nothing, which leaves the
+header and footer unstyled. So when the deployment does not set `PARAGON_THEME_URLS`, the app sets
+it to `{}`, which makes frontend-platform use the stylesheets built with the app: Paragon's and the
+installed `@edx/brand` package's, when that package ships its CSS (`@openedx/brand-openedx` does).
+
+- Default Open edX: nothing to do.
+- Your own brand: either install a brand package that ships compiled CSS (`dist/core.css`,
+  `dist/light.css`, like `@openedx/brand-openedx` 1.3+) as `@edx/brand` when building the MFE, or
+  point `PARAGON_THEME_URLS` at your CSS in the MFE config (frontend-platform's format, with
+  `core.urls.brandOverride` and `variants.light.urls.brandOverride`). An SCSS-only brand package
+  is not picked up at runtime.
+- In any case the story's colors, logo and intro picture come from the `THEME` setting (below)
+  and the site's `LOGO_URL` / `LOGO_WHITE_URL`.
 
 ### Theme
 
@@ -195,29 +214,77 @@ the page root, over the brand tokens. Keys left out keep the brand look.
 
 | `THEME` key | CSS variable | Default (token) | Used for |
 |---|---|---|---|
-| `primary` | `--yir-primary` | `--pgn-color-primary-base` | hero and featured-card gradient, numbers, bars, heatmap, chips |
-| `accent` | `--yir-accent` | `--pgn-color-brand-base` | other end of the gradients, highlighted bar, confetti |
-| `background` | `--yir-bg` | `--pgn-color-light-200` | page background (cards, borders and muted text follow it) |
-| `text` | `--yir-text` | `--pgn-color-body-base` | text |
-| `logo_url` | | `LOGO_WHITE_URL` | logo in the hero |
-| `hero_image_url` | | none | picture blended into the hero gradient |
-| `animations` | | `full` | `full`, `reduced` (fades only: no movement, count-up or confetti) or `off` |
+| `primary` | `--yir-primary` | `--pgn-color-primary-base` | slide gradients, illustrations, progress bars |
+| `accent` | `--yir-accent` | `--pgn-color-brand-base` | other end of the gradients, highlights in illustrations, highlighted bar, confetti |
+| `background` | `--yir-bg` | `--pgn-color-light-200` | page background; a dark one also makes the summary slide dark |
+| `text` | `--yir-text` | `--pgn-color-body-base` | text on light slides |
+| `logo_url` | | the site logo | logo on the intro and summary slides |
+| `hero_image_url` | | intro illustration | picture behind the intro slide |
+| `animations` | | `full` | `full`, `reduced` (cross-fades only, no auto-advance) or `off` (no motion, no auto-advance) |
 
 Text on `primary` and `accent` (`--yir-on-primary`, `--yir-on-accent`) is the white or near-black
-token with the better contrast for the given color; with the defaults it is the button text
-token of the brand. Users whose system asks for reduced motion get `reduced` whatever the theme
-says.
+token with the better contrast for the given color. Users whose system asks for reduced motion get
+`reduced` whatever the theme says.
 
-### Page layout
+**Logo.** `theme.logo_url` when set; otherwise the site logo from the MFE config: on dark slides
+`LOGO_WHITE_URL` (when it differs from `LOGO_URL`, else `LOGO_URL` on a light plate), on light
+slides `LOGO_URL`.
 
-- Outside an iframe the page has the standard Open edX header (`@edx/frontend-component-header`)
-  and footer (`@edx/frontend-component-footer`'s `FooterSlot`, so the platform-wide
-  `org.openedx.frontend.layout.footer.v1` slot applies too).
-- Inside an iframe the page is *embedded*: no header or footer, tight margins. `?embed=1` forces
-  this layout (e.g. to preview it), `?embed=0` forces the full page.
-- Each section (learner, author...) starts with a featured card; stats and sections with nothing to
-  show are not rendered. A "Story" button (`?view=story` to start with it) shows one section per
-  screen with progress dots, previous/next buttons, arrow keys (Home/End too) and swipes.
+### The story
+
+- **Slides**: an intro (logo, the year, a greeting), one slide per stat with something to show, in
+  the API order, and a summary of the year (each stat's `summary` line, custom stats included,
+  with the logo, the year and a "Watch again" button).
+- **Controls**: segmented progress bars at the top; slides advance by themselves (per-slide
+  durations, see `storyTimer` below) and pause while pressed and held, hovered with a mouse, while
+  a keyboard user is in the story, or with the pause button. Tap the left or right half (mirrored
+  in right-to-left languages), swipe, or use the arrow keys, Home and End. With `reduced` or `off`
+  motion the story does not advance by itself until the user presses play.
+- **Accessibility**: each slide is a labelled group ("Days you learned, slide 5 of 13"); numbers
+  and titles are in the DOM with their final values (animations are hidden from screen readers);
+  slide changes are announced while the story is paused.
+- **Layout**: on its own, the page has the Open edX header (`@edx/frontend-component-header`) and
+  footer (`@edx/frontend-component-footer`'s `FooterSlot`, so the platform-wide
+  `org.openedx.frontend.layout.footer.v1` slot applies too) with the story between them: a 9:16
+  card centered in the space under the header on large screens, the full width on phones. In an
+  iframe the page is *embedded*: no header or footer, the story fills the frame (portrait or
+  landscape). `?embed=1` forces this layout (e.g. to preview it), `?embed=0` forces the full page.
+- **Development fixture**: with `npm start` (not in production builds), `?fixture=1` shows the
+  page with sample data and no LMS or login. Add `theme=maroon`, `animations=reduced|off`,
+  `image=1` / `image=broken` (a stat picture that loads or fails), `fixture=empty`,
+  `fixture=pending`, `dir=rtl`, `embed=1` (see `src/dev/fixture.js`).
+
+### Slide backgrounds and illustrations
+
+Every slide has original SVG artwork bundled with the app (each in its own small chunk, loaded
+when the slide, or the one before it, is shown), drawn with the theme colors. A stat slide's
+background is, in this order:
+
+1. the stat's `background_image` from the API, set on the stat class in Python (an absolute URL
+   or a `/path` on the LMS). To give a built-in stat a picture, override the stat and keep its id
+   (see [Overriding a stat](#overriding-a-stat)):
+
+   ```python
+   class TIActiveDays(ActiveDays):  # still "active_days"
+       background_image = "/static/images/year-in-review/active-days.jpg"
+   ```
+
+   A picture that fails to load falls back to the illustration;
+2. the illustration registered for the stat id (all built-in stats have one);
+3. the illustration of the stat type (`number`, `list`, `bars`, `heatmap`, `highlight`);
+4. the default illustration.
+
+The intro uses `THEME.hero_image_url`, else the classroom illustration; the summary has its own.
+Pictures get a darker scrim so the text stays readable. A fork or a plugin can add or replace
+illustrations (`src/illustrations/index.jsx`):
+
+```js
+import { registerIllustration } from './illustrations';
+
+registerIllustration({ id: 'speeches_given', component: Podium });
+registerIllustration({ type: 'radar', load: () => import('./RadarArt') });  // lazy-loaded
+registerIllustration({ slide: 'intro', component: MyClassroom });
+```
 
 ### Plugin slots
 
@@ -228,11 +295,12 @@ Configured with tutor-mfe's `PLUGIN_SLOTS` filter for the MFE name `year-in-revi
 |---|---|---|
 | `org.openedx.frontend.year_in_review.animations.v1` | the `AnimationProvider`, wrapping the whole page | `AnimationProvider`, `defaultAnimations` |
 | `org.openedx.frontend.year_in_review.header.v1` | Open edX header (none when embedded) | `review` (null while loading), `embedded` |
-| `org.openedx.frontend.year_in_review.hero.v1` | hero: logo, title with the year, greeting, headline stat | `review`, `headline` (a stat or null) |
-| `org.openedx.frontend.year_in_review.section.v1` | one audience section and its cards | `audience`, `stats` (non-empty ones) |
-| `org.openedx.frontend.year_in_review.stat_card.v1` | each card | `stat` |
+| `org.openedx.frontend.year_in_review.hero.v1` | content of the intro slide: logo, year, greeting | `review`, `stats` (the ones with a slide), `headline` (a stat or null) |
+| `org.openedx.frontend.year_in_review.stat_card.v1` | content of each stat slide: title, description, visual | `stat`, `index` (0-based), `total` |
+| `org.openedx.frontend.year_in_review.summary.v1` | content of the summary slide | `review`, `stats`, `summaries` (`[{ id, type, label, value, unit }]`), `replay` |
 | `org.openedx.frontend.year_in_review.footer.v1` | Open edX footer (none when embedded) | `review`, `embedded` |
 
+The slide slots replace the content only: the background, scrim, progress bars and controls stay.
 The header and footer slots are rendered in both layouts: only their default content is left out
 when embedded, so an inserted widget can decide with the `embedded` prop.
 
@@ -250,7 +318,7 @@ PLUGIN_SLOTS.add_items(
         widget: { id: 'share', type: DIRECT_PLUGIN, priority: 60,
                   RenderWidget: ({ embedded }) => (embedded ? null : <a href="/share">Share</a>) } }""",
         ),
-        # Your own hero.
+        # Your own intro.
         (
             "year-in-review",
             "org.openedx.frontend.year_in_review.hero.v1",
@@ -262,7 +330,7 @@ PLUGIN_SLOTS.add_items(
             "org.openedx.frontend.year_in_review.hero.v1",
             """
       { op: PLUGIN_OPERATIONS.Insert,
-        widget: { id: 'my_hero', type: DIRECT_PLUGIN, priority: 50,
+        widget: { id: 'my_intro', type: DIRECT_PLUGIN, priority: 50,
                   RenderWidget: ({ review, headline }) => <h1>{review.year}: {headline?.title}</h1> } }""",
         ),
     ]
@@ -273,23 +341,28 @@ PLUGIN_SLOTS.add_items(
 
 All the motion is in `frontend-app-year-in-review/src/animations/` (framer-motion, loaded with
 `LazyMotion` + `domAnimation`). Components ask for an animation by name with `useAnimation(name)`;
-the defaults (`src/animations/defaults.js`) are framer-motion variants (`hidden` -> `visible`,
-plus `hover` for cards and `enter`/`center`/`exit` for story steps), animating only opacity and
-transforms:
+the defaults (`src/animations/defaults.js`) are framer-motion variants (`hidden` -> `visible`, and
+`enter`/`center`/`exit` for slide transitions), animating only opacity and transforms:
 
 | Name | Element | Name | Element |
 |---|---|---|---|
-| `hero`, `heroItem` | hero and its lines (staggered) | `bars`, `bar` | bar chart, each bar growing |
-| `heroImage` | hero picture and glows | `heatmap`, `heatmapCell` | calendar, cells filling in a wave (`custom` = column + row) |
-| `heroYear` | year counting up (options `from`, `duration`) | `list`, `chip` | list chips popping in |
-| `heroHeadline` | headline stat | `confetti` | burst on milestone cards (options `particles`, `spread`) |
-| `section` | section revealed on scroll (staggers its cards) | `notice` | "still being prepared" notice |
-| `card` | card entrance and `hover` lift | `story`, `storyDot` | story steps and the active progress dot |
-| `number` | count-up of big numbers (option `duration`) | | |
+| `slide` | slide transition at full motion (`custom` = direction) | `number` | count-up of big numbers (options `duration`, `delay`) |
+| `slideFade` | slide transition with reduced motion (cross-fade) | `introYear` | the year counting up on the intro (options `from`, `duration`, `delay`) |
+| `slideArt` | background artwork settling in | `summaryList`, `summaryItem` | summary lines, staggered |
+| `slideText` | slide text block (staggers its items) | `bars`, `bar` | bar chart, each bar growing |
+| `slideItem` | each line of a slide | `heatmap`, `heatmapCell` | calendar, cells filling in a wave (`custom` = column + row) |
+| `slideWords`, `slideWord` | titles revealed word by word | `list`, `chip` | list chips popping in |
+| `slideValue` | the big value of a stat | `confetti` | burst on milestone slides (options `particles`, `spread`) |
+| `storyTimer` | options, not variants: seconds per slide (below) | `notice` | "still being prepared" notice |
+
+`storyTimer` sets how long each slide stays before the next: `intro`, `summary` (0 = stays),
+per type (`number`, `list`, `bars`, `heatmap`, `highlight`), per stat id (`'id:active_days': 10`)
+and `default`; `autoplay` (full motion, default `true`), `autoplayReduced` and `autoplayOff`
+(default `false`).
 
 Overrides are merged over the defaults name by name and label by label: a label you give replaces
 that label, `null` for a label removes it, `null` for a name turns that animation off, and new
-names are kept (for your own cards). There are two ways:
+names are kept (for your own slides). There are two ways:
 
 1. **MFE config** (`getConfig().YEAR_IN_REVIEW_ANIMATIONS`), e.g. from tutor-mfe's `env.config.jsx`:
 
@@ -301,9 +374,10 @@ names are kept (for your own cards). There are two ways:
            "mfe-env-config-runtime-definitions-year-in-review",
            """
        config.YEAR_IN_REVIEW_ANIMATIONS = {
-         card: { hidden: { opacity: 0, y: 60 }, hover: null },  // bigger entrance, no hover lift
+         slideWord: { hidden: { opacity: 0, y: 40 } },   // titles rise from further down
+         storyTimer: { default: 8, 'id:activity_heatmap': 12 },
          confetti: { particles: 40 },
-         heatmapCell: null,                                     // calendar without the wave
+         heatmapCell: null,                              // calendar without the wave
        };""",
        )
    )
@@ -318,7 +392,7 @@ names are kept (for your own cards). There are two ways:
            "org.openedx.frontend.year_in_review.animations.v1",
            """
          { op: PLUGIN_OPERATIONS.Modify, widgetId: 'default_contents',
-           fn: (widget) => ({ ...widget, content: { variants: { section: { hidden: { opacity: 0, x: -40 } } } } }) }""",
+           fn: (widget) => ({ ...widget, content: { variants: { slideItem: { hidden: { opacity: 0, x: -40 } } } } }) }""",
        )
    )
    ```
@@ -337,14 +411,15 @@ names are kept (for your own cards). There are two ways:
 
 Order of precedence: defaults < `YEAR_IN_REVIEW_ANIMATIONS` < a wrapping provider < Modify
 `content.variants`. Whatever the overrides, the theme's `animations` and the user's reduced-motion
-setting still apply, and screen readers always get the final numbers.
+setting still apply (`reduced`: fades only, with no movement, count-up or confetti; `off`: no
+motion), and screen readers always get the final numbers and titles.
 
-### Cards per stat type or id
+### Stat visuals per type or id
 
 `frontend-app-year-in-review/src/components/cards/registry.js` maps a stat's `type` (or a specific
-`id`) to a React component; types without a card fall back to a generic card that shows `value`
-(and `label`). A card gets `stat` and `featured`, and can use `CardFrame` (icon, title, entrance,
-hover, confetti) and `CountUp` from `src/animations`:
+`id`) to the component that draws its visual on the slide (under the title and description);
+types without one fall back to a generic visual that shows `value` (and `label`). The component
+gets `stat` and can use `CountUp`, `useAnimation` and `withParent` from `src/animations`:
 
 ```js
 import { registerCard } from './components/cards/registry';
@@ -356,11 +431,11 @@ registerCard({ id: 'speeches_given', component: SpeechesCard });
 registerStatIcon({ id: 'speeches_given', icon: Mic });
 ```
 
-A stat is not shown when it is empty by the backend's rule (`data` missing, `value` 0 with no
+A stat gets no slide when it is empty by the backend's rule (`data` missing, `value` 0 with no
 `items`, all-zero `values`, no non-zero `days`; `src/data/isEmpty.js`), or by the `isEmpty` given
-with its card. A section left without cards is not shown. The "still being prepared" notice is
-shown while pending stats are polled (every 15 s, at most 8 times) and disappears after the last
-poll; stats that never arrived are simply not shown.
+with its visual. The "still being prepared" notice is shown while pending stats are polled (every
+15 s, at most 8 times); their slides are added as they arrive (the story stays on the current
+slide), and stats that never arrived are simply not shown.
 
 ## Development
 

@@ -92,6 +92,15 @@ export function useAnimation(name) {
   };
 }
 
+/**
+ * The raw entry `name` (e.g. `storyTimer`), whatever the motion level: for plain options that are
+ * not motion. An empty object when the entry is missing or turned off (`null`).
+ */
+export function useAnimationOptions(name) {
+  const entry = (useContext(AnimationContext) || OFF).variants[name];
+  return entry && typeof entry === 'object' ? entry : {};
+}
+
 /** The motion level in use: `full`, `reduced` or `off` (`off` outside a provider). */
 export function useAnimationLevel() {
   return (useContext(AnimationContext) || OFF).level;

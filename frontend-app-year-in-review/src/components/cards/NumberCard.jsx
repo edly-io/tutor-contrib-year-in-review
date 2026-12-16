@@ -1,37 +1,35 @@
 import React from 'react';
+import { m } from 'framer-motion';
 import { useIntl } from '@edx/frontend-platform/i18n';
 
 import messages from '../../messages';
-import { CountUp } from '../../animations';
-import CardFrame from './CardFrame';
+import { CountUp, useAnimation, withParent } from '../../animations';
+import formatUnit from './units';
 import { cardPropTypes } from './propTypes';
 
 const formatDay = (intl, iso) => intl.formatDate(`${iso}T00:00:00Z`, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-const NumberCard = ({ stat, featured = false }) => {
+/** A big number (counting up) with its unit, and the dates of a streak (`start`, `end`). */
+const NumberCard = ({ stat }) => {
   const intl = useIntl();
+  const item = useAnimation('slideItem');
+  const valueMotion = useAnimation('slideValue');
   const {
     value, unit, start, end,
   } = stat.data;
-  const numeric = typeof value === 'number';
-  let unitText = null;
-  if (unit === 'days') {
-    unitText = intl.formatMessage(messages.days, { count: value });
-  } else if (unit) {
-    unitText = unit;
-  }
+  const unitText = formatUnit(intl, unit, value);
   return (
-    <CardFrame stat={stat} featured={featured}>
-      <p className="yir-number">
-        {numeric ? <CountUp value={value} format={intl.formatNumber} /> : String(value)}
-        {unitText && <span className="yir-number__unit">{unitText}</span>}
-      </p>
+    <m.div className="yir-stat yir-stat--number" {...withParent(item)}>
+      <m.p className="yir-stat__value" {...withParent(valueMotion)}>
+        {typeof value === 'number' ? <CountUp value={value} format={intl.formatNumber} /> : String(value)}
+        {unitText && <span className="yir-stat__unit">{unitText}</span>}
+      </m.p>
       {start && end && (
-        <p className="yir-card__meta">
+        <p className="yir-stat__meta">
           {intl.formatMessage(messages.streakRange, { start: formatDay(intl, start), end: formatDay(intl, end) })}
         </p>
       )}
-    </CardFrame>
+    </m.div>
   );
 };
 

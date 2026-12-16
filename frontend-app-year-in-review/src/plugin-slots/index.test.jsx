@@ -6,7 +6,7 @@ import { IntlProvider } from '@edx/frontend-platform/i18n';
 import { PLUGIN_OPERATIONS } from '@openedx/frontend-plugin-framework';
 
 import {
-  AnimationSlot, FooterSlot, HeaderSlot, SLOT_IDS,
+  AnimationSlot, FooterSlot, HeaderSlot, HeroSlot, SLOT_IDS, StatCardSlot, SummarySlot,
 } from '.';
 import { useAnimation } from '../animations';
 
@@ -40,14 +40,14 @@ describe('animations slot', () => {
         plugins: [{
           op: PLUGIN_OPERATIONS.Modify,
           widgetId: 'default_contents',
-          fn: (widget) => ({ ...widget, content: { variants: { chip: { hidden: { opacity: 0 } }, card: null } } }),
+          fn: (widget) => ({ ...widget, content: { variants: { chip: { hidden: { opacity: 0 } }, slideWord: null } } }),
         }],
       },
     });
-    renderIntl(<AnimationSlot><Probe name="chip" /><Probe name="card" /><Probe name="bar" /></AnimationSlot>);
+    renderIntl(<AnimationSlot><Probe name="chip" /><Probe name="slideWord" /><Probe name="bar" /></AnimationSlot>);
     expect(read('chip').hidden).toEqual({ opacity: 0 });
     expect(read('chip').visible).toBeDefined(); // merged, not replaced
-    expect(read('card')).toBeNull();
+    expect(read('slideWord')).toBeNull();
     expect(read('bar')).not.toBeNull();
   });
 
@@ -60,15 +60,15 @@ describe('animations slot', () => {
           widgetId: 'default_contents',
           // eslint-disable-next-line react/prop-types
           wrapper: ({ component, pluginProps }) => (
-            <pluginProps.AnimationProvider variants={{ section: { hidden: { opacity: 0.2 } } }}>
+            <pluginProps.AnimationProvider variants={{ slideItem: { hidden: { opacity: 0.2 } } }}>
               {component}
             </pluginProps.AnimationProvider>
           ),
         }],
       },
     });
-    renderIntl(<AnimationSlot level="reduced"><Probe name="section" /></AnimationSlot>);
-    expect(read('section').hidden).toEqual({ opacity: 0.2 });
+    renderIntl(<AnimationSlot level="reduced"><Probe name="slideItem" /></AnimationSlot>);
+    expect(read('slideItem').hidden).toEqual({ opacity: 0.2 });
   });
 });
 
@@ -106,5 +106,61 @@ describe('header and footer slots', () => {
     renderIntl(<HeaderSlot />);
     expect(screen.getByText('custom header')).toBeInTheDocument();
     expect(screen.queryByTestId('site-header')).toBeNull();
+  });
+});
+
+describe('slide content slots', () => {
+  afterEach(() => setSlots({}));
+
+  const insert = (id, RenderWidget) => setSlots({
+    [id]: {
+      keepDefault: false,
+      plugins: [{
+        op: PLUGIN_OPERATIONS.Insert,
+        widget: {
+          id: 'custom', type: 'DIRECT_PLUGIN', priority: 10, RenderWidget,
+        },
+      }],
+    },
+  });
+  const review = { year: 2026 };
+
+  it('render their default content without plugins', () => {
+    renderIntl(
+      <>
+        <HeroSlot review={review}><p>intro</p></HeroSlot>
+        <StatCardSlot stat={{ id: 'a', type: 'number' }}><p>stat</p></StatCardSlot>
+        <SummarySlot review={review}><p>summary</p></SummarySlot>
+      </>,
+    );
+    expect(screen.getByText('intro')).toBeInTheDocument();
+    expect(screen.getByText('stat')).toBeInTheDocument();
+    expect(screen.getByText('summary')).toBeInTheDocument();
+  });
+
+  it('give a stat slide plugin the stat and its position', () => {
+    // eslint-disable-next-line react/prop-types
+    insert(SLOT_IDS.statCard, ({ stat, index, total }) => <p>{`${stat.id} ${index + 1}/${total}`}</p>);
+    renderIntl(<StatCardSlot stat={{ id: 'speeches', type: 'number' }} index={2} total={5}><p>default</p></StatCardSlot>);
+    expect(screen.getByText('speeches 3/5')).toBeInTheDocument();
+    expect(screen.queryByText('default')).toBeNull();
+  });
+
+  it('give a summary plugin the review, the summaries and replay', () => {
+    const replay = jest.fn();
+    // eslint-disable-next-line react/prop-types
+    insert(SLOT_IDS.summary, ({ review: r, summaries, replay: again }) => (
+      <button type="button" onClick={again}>{`${r.year}: ${summaries.map((s) => s.label).join(', ')}`}</button>
+    ));
+    renderIntl(<SummarySlot review={review} summaries={[{ id: 'a', label: 'Speeches given', value: 9 }]} replay={replay} />);
+    screen.getByRole('button', { name: '2026: Speeches given' }).click();
+    expect(replay).toHaveBeenCalled();
+  });
+
+  it('give an intro plugin the review, the stats and the headline', () => {
+    // eslint-disable-next-line react/prop-types
+    insert(SLOT_IDS.hero, ({ review: r, stats, headline }) => <p>{`${r.year} ${stats.length} ${headline.id}`}</p>);
+    renderIntl(<HeroSlot review={review} stats={[{ id: 'a' }, { id: 'b' }]} headline={{ id: 'a' }} />);
+    expect(screen.getByText('2026 2 a')).toBeInTheDocument();
   });
 });

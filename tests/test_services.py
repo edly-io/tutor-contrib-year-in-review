@@ -112,12 +112,10 @@ def store(user, stat_id, data, computed_at, service="lms", year=2026):
     services.save_results(user, year, service, {stat_id: {"data": data, "computed_at": computed_at.isoformat()}})
 
 
-def age_all(days):
+def set_computed_at(when):
+    """Pretend every stored result was computed at `when` (independent of the real clock)."""
     for row in UserYearReview.objects.all():
-        row.results = {
-            k: {**v, "computed_at": (datetime.fromisoformat(v["computed_at"]) - timedelta(days=days)).isoformat()}
-            for k, v in row.results.items()
-        }
+        row.results = {k: {**v, "computed_at": when.isoformat()} for k, v in row.results.items()}
         row.save()
 
 
@@ -183,7 +181,7 @@ def test_fresh_snapshot_is_reused(user, remote):
 
 def test_stale_snapshot_is_recomputed(user, remote):
     services.build_review(user, now=IN_WINDOW)
-    age_all(days=2)
+    set_computed_at(IN_WINDOW - timedelta(days=2))
     CALLS.clear()
     services.build_review(user, now=IN_WINDOW)
     assert CALLS == ["svc_count", "svc_empty", "svc_zero"]

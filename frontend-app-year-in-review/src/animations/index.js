@@ -11,6 +11,7 @@ export {
   onView,
   resolveLevel,
   useAnimation,
+  useAnimationOptions,
   useAnimationLevel,
   withParent,
 } from './AnimationProvider';
@@ -18,3 +19,4 @@ export { default as DEFAULT_ANIMATIONS } from './defaults';
 export { default as mergeAnimations } from './merge';
 export { default as CountUp } from './CountUp';
 export { default as Confetti } from './Confetti';
+export { default as TextReveal } from './TextReveal';

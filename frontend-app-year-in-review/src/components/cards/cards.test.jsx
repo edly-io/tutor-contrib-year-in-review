@@ -5,8 +5,10 @@ import {
 import { IntlProvider } from '@edx/frontend-platform/i18n';
 
 import { AnimationProvider } from '../../animations';
+import GenericCard from './GenericCard';
 import HeatmapCard from './HeatmapCard';
 import HighlightCard from './HighlightCard';
+import ListCard, { MAX_CHIPS } from './ListCard';
 import NumberCard from './NumberCard';
 
 const renderCard = (ui, level) => render(
@@ -70,8 +72,33 @@ describe('HeatmapCard', () => {
     />, 'off');
     expect(screen.getByText('2 active days')).toBeInTheDocument();
     expect(screen.getByText('Busiest day: February 10 (5)')).toBeInTheDocument();
-    expect(container.querySelector('.yir-heatmap-scroll')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('.yir-heatmap-frame')).toHaveAttribute('aria-hidden', 'true');
     expect(container.querySelectorAll('.yir-heatmap__days .yir-day[data-level]')).toHaveLength(365);
     expect(container.querySelectorAll('.yir-heatmap__months span')).toHaveLength(12);
+  });
+});
+
+describe('ListCard', () => {
+  it('shows at most a few chips and counts the rest', () => {
+    const items = Array.from({ length: MAX_CHIPS + 2 }, (_, i) => ({ id: `c${i}`, label: `Course ${i}` }));
+    const { container } = renderCard(<ListCard stat={{
+      id: 'courses_enrolled', type: 'list', title: 'Courses', data: { value: 12, items },
+    }}
+    />, 'off');
+    expect(screen.getByText('12')).toBeInTheDocument();
+    expect(container.querySelectorAll('.yir-chip')).toHaveLength(MAX_CHIPS);
+    expect(screen.getByText(`and ${12 - MAX_CHIPS} more`)).toBeInTheDocument();
+  });
+});
+
+describe('GenericCard', () => {
+  it('shows any value with its unit and label', () => {
+    renderCard(<GenericCard stat={{
+      id: 'x', type: 'radar', title: 'X', data: { value: 1, unit: 'days', label: 'Since June' },
+    }}
+    />, 'off');
+    expect(screen.getByText('1')).toBeInTheDocument();
+    expect(screen.getByText('day')).toBeInTheDocument();
+    expect(screen.getByText('Since June')).toBeInTheDocument();
   });
 });

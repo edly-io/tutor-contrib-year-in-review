@@ -1,21 +1,26 @@
 import React from 'react';
+import { m } from 'framer-motion';
 import { useIntl } from '@edx/frontend-platform/i18n';
 
-import { CountUp } from '../../animations';
-import CardFrame from './CardFrame';
+import {
+  Confetti, CountUp, useAnimation, withParent,
+} from '../../animations';
 import { cardPropTypes } from './propTypes';
 
-/** A badge-like card: a value (number or text) and its label, with a confetti burst. */
-const HighlightCard = ({ stat, featured = false }) => {
+/** A badge-like value (number or text) and its label, with a confetti burst. */
+const HighlightCard = ({ stat }) => {
   const intl = useIntl();
+  const item = useAnimation('slideItem');
+  const valueMotion = useAnimation('slideValue');
   const { value, label } = stat.data;
   return (
-    <CardFrame stat={stat} featured={featured}>
-      <p className="yir-number">
+    <m.div className="yir-stat yir-stat--highlight" {...withParent(item)}>
+      <m.p className="yir-stat__value" {...withParent(valueMotion)}>
         {typeof value === 'number' ? <CountUp value={value} format={intl.formatNumber} /> : String(value ?? '')}
-      </p>
-      {label && <p className="yir-card__meta">{label}</p>}
-    </CardFrame>
+      </m.p>
+      {label && <p className="yir-stat__meta">{label}</p>}
+      <Confetti seed={stat.id} />
+    </m.div>
   );
 };
 

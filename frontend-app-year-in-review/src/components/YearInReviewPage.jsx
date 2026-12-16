@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { AnimatePresence, m } from 'framer-motion';
 import { useIntl } from '@edx/frontend-platform/i18n';
@@ -7,78 +7,86 @@ import { Alert, Spinner } from '@openedx/paragon';
 import messages from '../messages';
 import useYearInReview from '../data/useYearInReview';
 import { isEmbedded } from '../data/embed';
-import { themeAnimations, themeToCssVars } from '../data/theme';
+import { buildSlides, collectSummaries } from '../data/slides';
+import { lightSlideTone, themeAnimations, themeToCssVars } from '../data/theme';
 import { onMount, useAnimation, useAnimationLevel } from '../animations';
 import {
-  AnimationSlot, FooterSlot, HeaderSlot, HeroSlot, SectionSlot,
-} from '../plugin-slots';
+  introBackground, preloadIllustration, resolveBackground, summaryBackground,
+} from '../illustrations';
+import { AnimationSlot, FooterSlot, HeaderSlot } from '../plugin-slots';
+import Story from '../story/Story';
 import { isStatEmpty } from './cards/registry';
-import Hero, { pickHeadline } from './Hero';
-import Section, { sectionTitle } from './Section';
-import StoryView from './StoryView';
-import ViewToggle, { initialView } from './ViewToggle';
+import IntroSlide from './slides/IntroSlide';
+import StatSlide from './slides/StatSlide';
+import SummarySlide from './slides/SummarySlide';
 
-/** Stats grouped by audience, in the order the audiences first appear (the API sorts stats). */
-export function groupByAudience(stats) {
-  const groups = new Map();
-  stats.forEach((stat) => {
-    const audience = stat.audience || 'learner';
-    if (!groups.has(audience)) { groups.set(audience, []); }
-    groups.get(audience).push(stat);
-  });
-  return [...groups.entries()];
-}
-
-/** The stats that get a card: empty ones (see `isStatEmpty`) are left out, so are empty sections. */
+/** The stats that get a slide: empty ones (see `isStatEmpty`) are left out. */
 export const visibleStats = (stats = []) => stats.filter((stat) => !isStatEmpty(stat));
 
-const Notice = ({ children }) => {
+const backgroundOf = (slide, theme) => {
+  if (slide.kind === 'intro') { return introBackground(theme); }
+  if (slide.kind === 'summary') { return summaryBackground(); }
+  return resolveBackground(slide.stat);
+};
+
+const PendingNotice = ({ polling }) => {
+  const intl = useIntl();
   const notice = useAnimation('notice');
   return (
-    <m.div className="yir-notice" {...onMount(notice)} {...(notice.enabled ? { exit: 'hidden' } : {})}>
-      {children}
-    </m.div>
+    <div role="status" className="yir-status">
+      <AnimatePresence>
+        {polling && (
+          <m.p key="pending" className="yir-notice" {...onMount(notice)} {...(notice.enabled ? { exit: 'hidden' } : {})}>
+            {intl.formatMessage(messages.pending)}
+          </m.p>
+        )}
+      </AnimatePresence>
+    </div>
   );
 };
-Notice.propTypes = { children: PropTypes.node.isRequired };
+PendingNotice.propTypes = { polling: PropTypes.bool.isRequired };
 
+/** The story: intro, one slide per stat that has something to show, summary. */
 const Review = ({ review, polling = false }) => {
   const intl = useIntl();
-  const [view, setView] = useState(initialView);
   const stats = useMemo(() => visibleStats(review.stats), [review.stats]);
-  const sections = useMemo(
-    () => groupByAudience(stats).map(([audience, list]) => [audience, list, sectionTitle(intl, audience)]),
-    [stats, intl],
-  );
-  const headline = useMemo(() => pickHeadline(stats), [stats]);
-  const renderSection = ([audience, list]) => (
-    <SectionSlot key={audience} audience={audience} stats={list}>
-      <Section audience={audience} stats={list} />
-    </SectionSlot>
-  );
+  const summaryTone = lightSlideTone(review.theme);
+  const slides = useMemo(() => buildSlides(stats, { summaryTone }), [stats, summaryTone]);
+  const summaries = useMemo(() => collectSummaries(stats), [stats]);
+  const empty = stats.length === 0 && !polling;
+
+  const slideTitle = useCallback((slide) => {
+    if (slide.kind === 'intro') { return intl.formatMessage(messages.pageTitle, { year: review.year }); }
+    if (slide.kind === 'summary') { return intl.formatMessage(messages.summaryTitle, { year: review.year }); }
+    return slide.stat.title || slide.stat.id;
+  }, [intl, review.year]);
+
+  const preload = useCallback((slide) => {
+    if (!slide) { return; }
+    const background = backgroundOf(slide, review.theme);
+    if (background.image) {
+      const image = new Image();
+      image.src = background.image;
+    }
+    preloadIllustration(background.illustration);
+  }, [review.theme]);
+
+  const renderSlide = (slide, { replay }) => {
+    if (slide.kind === 'intro') { return <IntroSlide review={review} stats={stats} empty={empty} />; }
+    if (slide.kind === 'summary') {
+      return <SummarySlide review={review} stats={stats} summaries={summaries} replay={replay} />;
+    }
+    return <StatSlide stat={slide.stat} index={slide.position} total={stats.length} />;
+  };
 
   return (
-    <>
-      <HeroSlot review={review} headline={headline}>
-        <Hero review={review} headline={headline} />
-      </HeroSlot>
-      <div role="status" className="yir-status">
-        <AnimatePresence>
-          {polling && (
-            <Notice key="pending">
-              <Alert variant="light" className="mb-0">{intl.formatMessage(messages.pending)}</Alert>
-            </Notice>
-          )}
-        </AnimatePresence>
-      </div>
-      {sections.length === 0 && !polling && (
-        <p className="yir-empty">{intl.formatMessage(messages.empty, { year: review.year })}</p>
-      )}
-      {sections.length > 1 && <ViewToggle view={view} onChange={setView} />}
-      {view === 'story' && sections.length > 1
-        ? <StoryView sections={sections} renderSection={renderSection} />
-        : <div className="yir-sections">{sections.map(renderSection)}</div>}
-    </>
+    <Story
+      slides={slides}
+      renderSlide={renderSlide}
+      slideTitle={slideTitle}
+      onShow={preload}
+      notice={<PendingNotice polling={polling} />}
+    />
   );
 };
 
@@ -86,6 +94,8 @@ Review.propTypes = {
   review: PropTypes.shape({
     year: PropTypes.number.isRequired,
     stats: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string })),
+    // eslint-disable-next-line react/forbid-prop-types
+    theme: PropTypes.object,
   }).isRequired,
   polling: PropTypes.bool,
 };
@@ -108,6 +118,10 @@ PageFrame.propTypes = {
   children: PropTypes.node.isRequired,
 };
 
+/**
+ * The page: on its own, the site header, the story stage (a portrait card on large screens, the
+ * full width on phones) and the footer below; in an iframe, only the story, filling the frame.
+ */
 const YearInReviewPage = () => {
   const intl = useIntl();
   const embedded = useMemo(() => isEmbedded(), []);
@@ -115,31 +129,36 @@ const YearInReviewPage = () => {
   const theme = review?.available ? review.theme : undefined;
   const style = useMemo(() => themeToCssVars(theme), [theme]);
 
-  // Until the hero (and its h1) is shown, the page still has a top-level heading.
-  const pageHeading = <h1 className="sr-only">{intl.formatMessage(messages.heroKicker)}</h1>;
+  // Until the intro (and its h1) is shown, the page still has a top-level heading.
+  const pageHeading = <h1 className="sr-only">{intl.formatMessage(messages.introKicker)}</h1>;
   let content;
   if (status === 'loading') {
     content = (
-      <div className="yir-loading">
+      <div className="yir-stage yir-stage--loading">
         {pageHeading}
-        <Spinner animation="border" variant="primary" screenReaderText={intl.formatMessage(messages.loading)} />
+        <Spinner animation="border" variant="light" screenReaderText={intl.formatMessage(messages.loading)} />
       </div>
     );
-  } else if (status === 'error') {
-    content = <>{pageHeading}<Alert variant="danger">{intl.formatMessage(messages.error)}</Alert></>;
-  } else if (!review.available) {
-    content = <>{pageHeading}<Alert variant="info">{intl.formatMessage(messages.unavailable)}</Alert></>;
+  } else if (status === 'error' || !review.available) {
+    content = (
+      <div className="yir-message">
+        {pageHeading}
+        <Alert variant={status === 'error' ? 'danger' : 'info'}>
+          {intl.formatMessage(status === 'error' ? messages.error : messages.unavailable)}
+        </Alert>
+      </div>
+    );
   } else {
-    content = <Review review={review} polling={polling} />;
+    content = <div className="yir-stage"><Review review={review} polling={polling} /></div>;
   }
 
   return (
     <AnimationSlot level={themeAnimations(theme)}>
       <PageFrame embedded={embedded} style={style}>
-        <HeaderSlot review={review} embedded={embedded} />
-        <main id="main" className="yir-main" tabIndex={-1}>
-          <div className="yir-container">{content}</div>
-        </main>
+        <div className="yir-viewport">
+          <HeaderSlot review={review} embedded={embedded} />
+          <main id="main" className="yir-main" tabIndex={-1}>{content}</main>
+        </div>
         <FooterSlot review={review} embedded={embedded} />
       </PageFrame>
     </AnimationSlot>

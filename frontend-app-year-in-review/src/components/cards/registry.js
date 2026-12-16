@@ -1,6 +1,7 @@
 /**
- * Which component renders a stat: a component registered for its id wins, then one for its type,
- * then GenericCard. Register more from a plugin or a fork:
+ * Which component renders the visual of a stat's slide (its value, chart, chips...): a component
+ * registered for its id wins, then one for its type, then GenericCard. The slide itself (background,
+ * title, description) is drawn around it. Register more from a plugin or a fork:
  *
  *   registerCard({ type: 'radar', component: RadarCard, isEmpty: (stat) => !stat.data.axes?.length });
  *   registerCard({ id: 'speeches_given', component: SpeechesCard });

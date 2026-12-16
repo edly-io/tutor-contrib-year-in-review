@@ -76,6 +76,15 @@ export function themeToCssVars(theme) {
   return vars;
 }
 
+/**
+ * Tone of the light slides (the summary): they use the theme's `background`, so they turn dark when
+ * that color is dark. `light` by default and for colors that cannot be parsed.
+ */
+export function lightSlideTone(theme) {
+  const background = theme && typeof theme.background === 'string' ? theme.background.trim() : '';
+  return background && contrastText(background) === LIGHT_TEXT ? 'dark' : 'light';
+}
+
 /** `full`, `reduced` or `off` from the theme; undefined when not set. */
 export const themeAnimations = (theme) => (theme && ['full', 'reduced', 'off'].includes(theme.animations)
   ? theme.animations

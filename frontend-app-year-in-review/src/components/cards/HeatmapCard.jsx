@@ -3,8 +3,7 @@ import { m } from 'framer-motion';
 import { useIntl } from '@edx/frontend-platform/i18n';
 
 import messages from '../../messages';
-import { onView, useAnimation, withParent } from '../../animations';
-import CardFrame from './CardFrame';
+import { onMount, useAnimation, withParent } from '../../animations';
 import { cardPropTypes } from './propTypes';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -59,8 +58,9 @@ export function summarize(days) {
  * Calendar heatmap that fills in a diagonal wave. The grid is decorative (`aria-hidden`); the
  * summary under it (active days, busiest day) is its text alternative.
  */
-const HeatmapCard = ({ stat, featured = false }) => {
+const HeatmapCard = ({ stat }) => {
   const intl = useIntl();
+  const item = useAnimation('slideItem');
   const heatmap = useAnimation('heatmap');
   const cell = useAnimation('heatmapCell');
   const days = useMemo(() => stat.data.days || {}, [stat.data.days]);
@@ -70,8 +70,8 @@ const HeatmapCard = ({ stat, featured = false }) => {
   const columns = cells.length ? cells[cells.length - 1].column + 1 : 0;
 
   return (
-    <CardFrame stat={stat} featured={featured} wide>
-      <div className="yir-heatmap-scroll" aria-hidden="true">
+    <m.div className="yir-stat yir-stat--heatmap" {...withParent(item)}>
+      <div className="yir-heatmap-frame" aria-hidden="true">
         <div className="yir-heatmap" style={{ '--yir-heatmap-columns': columns }}>
           <div className="yir-heatmap__months">
             {months.map(({ month, column }) => (
@@ -80,7 +80,7 @@ const HeatmapCard = ({ stat, featured = false }) => {
               </span>
             ))}
           </div>
-          <m.div className="yir-heatmap__days" {...onView(heatmap, { amount: 0.3 })}>
+          <m.div className="yir-heatmap__days" {...onMount(heatmap)}>
             {cells.map((day) => (day.level === null
               ? <span key={day.key} className="yir-day yir-day--pad" />
               : (
@@ -114,7 +114,7 @@ const HeatmapCard = ({ stat, featured = false }) => {
           <span>{intl.formatMessage(messages.heatmapMore)}</span>
         </div>
       </div>
-    </CardFrame>
+    </m.div>
   );
 };
 

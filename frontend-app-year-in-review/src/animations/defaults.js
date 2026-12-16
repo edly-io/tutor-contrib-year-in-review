@@ -1,74 +1,113 @@
 /**
- * Default motion of the Year in Review page: one entry per animated element.
+ * Default motion of the Year in Review story: one entry per animated element.
  *
- * Each entry is a framer-motion `Variants` object (labels `hidden` and `visible`, plus `hover` for
- * cards and `enter` / `center` / `exit` for story steps). A few entries also carry plain options
- * (`duration`, `from`, `particles`, `spread`), read by the component that uses them.
+ * Each entry is a framer-motion `Variants` object: labels `hidden` -> `visible` for content that
+ * plays when its slide appears, `enter` / `center` / `exit` for the slide transitions. Some entries
+ * also carry plain options (`duration`, `delay`, `from`, `particles`...), read by the component
+ * that uses them, and `storyTimer` holds only options (how long each slide stays).
  *
- * Only `opacity` and transforms (`x`, `y`, `scale`, `scaleY`, `rotate`) are animated, so nothing
- * moves the layout. Operators replace or merge these through `getConfig().YEAR_IN_REVIEW_ANIMATIONS`
- * or the `org.openedx.frontend.year_in_review.animations.v1` slot (see README, "Customizing the UI").
+ * Only `opacity` and transforms (`x`, `y`, `scale`, `scaleY`) are animated, so nothing moves the
+ * layout. With reduced motion, framer-motion drops the transforms (fades remain), the story
+ * cross-fades (`slideFade`) and numbers do not count. Operators replace or merge these through
+ * `getConfig().YEAR_IN_REVIEW_ANIMATIONS` or the `org.openedx.frontend.year_in_review.animations.v1`
+ * slot (see README, "Customizing the UI").
  */
 
 const spring = { type: 'spring', stiffness: 260, damping: 24 };
-const softSpring = { type: 'spring', stiffness: 180, damping: 22 };
+const softSpring = { type: 'spring', stiffness: 170, damping: 22 };
 const easeOut = [0.22, 1, 0.36, 1];
+const easeIn = [0.64, 0, 0.78, 0];
 
 const DEFAULT_ANIMATIONS = {
-  // Hero banner: fades in, then reveals its children one after the other.
-  hero: {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        duration: 0.5, ease: easeOut, staggerChildren: 0.18, delayChildren: 0.1,
-      },
-    },
+  // ------------------------------------------------------------------------------ Story playback
+  // Seconds each slide stays before the story moves on: `id:<stat id>`, then the stat type, then
+  // `default`; 0 stays until the user moves on. `autoplay` (full motion), `autoplayReduced` and
+  // `autoplayOff`: whether the story plays by itself at that motion level.
+  storyTimer: {
+    autoplay: true,
+    autoplayReduced: false,
+    autoplayOff: false,
+    intro: 5,
+    summary: 0,
+    number: 6,
+    highlight: 6,
+    list: 7,
+    bars: 8,
+    heatmap: 8,
+    default: 6,
   },
-  // Lines of the hero (kicker, title, greeting, headline stat).
-  heroItem: {
-    hidden: { opacity: 0, y: 24 },
+
+  // --------------------------------------------------------------------------- Slide transitions
+  // Full motion: the next slide slides in from the side it comes from; `custom` is the visual
+  // direction (1: from the inline end, -1: from the start; already flipped for right-to-left).
+  slide: {
+    enter: (direction = 1) => ({ opacity: 0, x: `${direction * 14}%`, scale: 0.97 }),
+    center: {
+      opacity: 1, x: '0%', scale: 1, transition: { duration: 0.55, ease: easeOut },
+    },
+    exit: (direction = 1) => ({
+      opacity: 0, x: `${direction * -10}%`, scale: 0.94, transition: { duration: 0.4, ease: easeIn },
+    }),
+  },
+  // Reduced motion: cross-fade only.
+  slideFade: {
+    enter: { opacity: 0 },
+    center: { opacity: 1, transition: { duration: 0.35 } },
+    exit: { opacity: 0, transition: { duration: 0.3 } },
+  },
+  // Background illustration or picture of a slide: settles with a slow zoom.
+  slideArt: {
+    hidden: { opacity: 0, scale: 1.08 },
+    visible: { opacity: 1, scale: 1, transition: { duration: 1.2, ease: easeOut } },
+  },
+
+  // ---------------------------------------------------------------------------------- Slide text
+  // The text block of a slide: reveals its lines one after the other.
+  slideText: {
+    hidden: {},
+    visible: { transition: { staggerChildren: 0.14, delayChildren: 0.15 } },
+  },
+  // One line (kicker, description, the stat's visual...).
+  slideItem: {
+    hidden: { opacity: 0, y: 18 },
     visible: { opacity: 1, y: 0, transition: softSpring },
   },
-  // Hero background image: slow zoom out.
-  heroImage: {
-    hidden: { opacity: 0, scale: 1.12 },
-    visible: { opacity: 1, scale: 1, transition: { duration: 1.6, ease: easeOut } },
+  // Titles: their words rise into place one after the other (`slideWord` for each word).
+  slideWords: {
+    hidden: {},
+    visible: { transition: { staggerChildren: 0.07 } },
   },
-  // The year in the hero title counts up from `year + from`.
-  heroYear: { from: -25, duration: 1.4 },
-  // Headline stat of the hero: pops in after the title.
-  heroHeadline: {
-    hidden: { opacity: 0, scale: 0.85, y: 16 },
+  slideWord: {
+    hidden: { opacity: 0, y: '105%' },
+    visible: { opacity: 1, y: '0%', transition: { duration: 0.55, ease: easeOut } },
+  },
+  // The big value of a stat: pops in, then counts up (`number`).
+  slideValue: {
+    hidden: { opacity: 0, scale: 0.6 },
+    visible: { opacity: 1, scale: 1, transition: spring },
+  },
+  // Big numbers count up from 0 to their value (options `duration`, `delay`, seconds).
+  number: { duration: 1.4, delay: 0.35 },
+  // The year of the intro counts up from `year + from`.
+  introYear: { from: -25, duration: 1.6, delay: 0.25 },
+
+  // ------------------------------------------------------------------------------------- Summary
+  summaryList: {
+    hidden: {},
+    visible: { transition: { staggerChildren: 0.06, delayChildren: 0.35 } },
+  },
+  summaryItem: {
+    hidden: { opacity: 0, y: 14, scale: 0.94 },
     visible: {
-      opacity: 1, scale: 1, y: 0, transition: { ...spring, delay: 0.2 },
+      opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 380, damping: 26 },
     },
   },
-  // A section (audience) revealed when scrolled into view; its cards enter one after the other.
-  section: {
-    hidden: { opacity: 0, y: 40 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: {
-        duration: 0.6, ease: easeOut, when: 'beforeChildren', staggerChildren: 0.09,
-      },
-    },
-  },
-  // Each card: staggered entrance (driven by its section) and a subtle lift on hover.
-  card: {
-    hidden: { opacity: 0, y: 28, scale: 0.96 },
-    visible: {
-      opacity: 1, y: 0, scale: 1, transition: spring,
-    },
-    hover: { y: -4, scale: 1.01, transition: { type: 'spring', stiffness: 400, damping: 28 } },
-  },
-  // Big numbers count up from 0 to their value.
-  number: { duration: 1.6 },
+
+  // ------------------------------------------------------------------------------- Stat visuals
   // Bar chart: bars grow from the baseline, one after the other.
   bars: {
     hidden: {},
-    visible: { transition: { staggerChildren: 0.05, delayChildren: 0.15 } },
+    visible: { transition: { staggerChildren: 0.05, delayChildren: 0.45 } },
   },
   bar: {
     hidden: { scaleY: 0, opacity: 0.4 },
@@ -84,13 +123,13 @@ const DEFAULT_ANIMATIONS = {
     visible: (wave = 0) => ({
       opacity: 1,
       scale: 1,
-      transition: { delay: 0.1 + wave * 0.014, duration: 0.35, ease: easeOut },
+      transition: { delay: 0.4 + wave * 0.012, duration: 0.35, ease: easeOut },
     }),
   },
   // List: chips pop in one after the other.
   list: {
     hidden: {},
-    visible: { transition: { staggerChildren: 0.07, delayChildren: 0.2 } },
+    visible: { transition: { staggerChildren: 0.07, delayChildren: 0.5 } },
   },
   chip: {
     hidden: { opacity: 0, scale: 0.6, y: 8 },
@@ -98,7 +137,7 @@ const DEFAULT_ANIMATIONS = {
       opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 500, damping: 22 },
     },
   },
-  // Confetti burst on milestone cards; `custom` is the particle ({ x, y, rotate, delay }).
+  // Confetti burst on highlight slides; `custom` is the particle ({ x, y, rotate, delay }).
   confetti: {
     particles: 18,
     spread: 120,
@@ -112,26 +151,14 @@ const DEFAULT_ANIMATIONS = {
       scale: [0.4, 1, 1, 0.8],
       rotate: particle.rotate || 0,
       transition: {
-        duration: 1.4, delay: 0.35 + (particle.delay || 0), ease: 'easeOut', times: [0, 0.2, 0.7, 1],
+        duration: 1.4, delay: 0.6 + (particle.delay || 0), ease: 'easeOut', times: [0, 0.2, 0.7, 1],
       },
     }),
   },
-  // Pending notice and empty message.
+  // "Still being prepared" notice.
   notice: {
     hidden: { opacity: 0, y: -8 },
     visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
-  },
-  // Story mode: one section per screen; `custom` is the direction (1 forward, -1 back; already
-  // flipped for right-to-left pages).
-  story: {
-    enter: (direction = 1) => ({ opacity: 0, x: direction * 80 }),
-    center: { opacity: 1, x: 0, transition: softSpring },
-    exit: (direction = 1) => ({ opacity: 0, x: direction * -80, transition: { duration: 0.2 } }),
-  },
-  // Active progress dot of story mode.
-  storyDot: {
-    hidden: { scale: 1, opacity: 0.5 },
-    visible: { scale: 1.35, opacity: 1, transition: spring },
   },
 };
 

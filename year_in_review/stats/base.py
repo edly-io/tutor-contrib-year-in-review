@@ -23,6 +23,9 @@ Rules for subclasses:
 - Set `required_apps` (or override `is_available()`) when the stat needs Django apps that a
   deployment may not have: an unavailable stat is not computed, stored or shown.
 - To change a stat, subclass it and keep its `id`: the subclass replaces it (see the registry).
+  That is also how to give a built-in stat another `background_image`.
+- `background_image` is the picture behind the stat's story card; `get_summary()` is its line on
+  the final summary card (custom stats included).
 - Intermediate base classes set `abstract = True` in their own body (it is not inherited).
 """
 
@@ -86,6 +89,9 @@ class BaseStat(abc.ABC):
     order: int = 100
     # Django app names (AppConfig.name) the stat reads from, checked by the default is_available().
     required_apps: tuple[str, ...] = ()
+    # Picture behind the stat's story card: "https://…", or "/path" served by the LMS. Empty: the
+    # MFE's built-in illustration for this stat id or type.
+    background_image: str = ""
 
     @classmethod
     def is_abstract(cls) -> bool:
@@ -125,6 +131,40 @@ class BaseStat(abc.ABC):
             return data["value"] in (None, "", 0)
         return False
 
+    def get_background_image(self) -> str | None:
+        """Absolute URL of `background_image` (a "/path" is made absolute with LMS_ROOT_URL), or None."""
+        image = (self.background_image or "").strip()
+        if not image:
+            return None
+        if image.startswith(("https://", "http://")):
+            return image
+        if image.startswith("/"):
+            from django.conf import settings
+
+            return f"{(getattr(settings, 'LMS_ROOT_URL', '') or '').rstrip('/')}{image}"
+        return None
+
+    def get_summary(self, data: dict) -> dict | None:
+        """
+        The stat's line on the summary card: {"label", "value", "unit"?}, or None to leave it out.
+
+        Default: `value` (number or text), the sum of `values` (bars) or of `days` (heatmap).
+        Override it for custom data shapes.
+        """
+        if not isinstance(data, dict):
+            return None
+        value = data.get("value")
+        if value is None and "values" in data:
+            value = sum(v for v in data["values"] or [] if isinstance(v, int | float))
+        if value is None and "days" in data:
+            value = sum(v for v in (data["days"] or {}).values() if isinstance(v, int | float))
+        if value in (None, "", 0) or isinstance(value, bool):
+            return None
+        summary = {"label": str(self.title), "value": value}
+        if data.get("unit"):
+            summary["unit"] = str(data["unit"])
+        return summary
+
     def to_representation(self, data: dict) -> dict:
         return {
             "id": self.id,
@@ -133,6 +173,8 @@ class BaseStat(abc.ABC):
             "order": self.order,
             "title": str(self.title),
             "description": str(self.description),
+            "background_image": self.get_background_image(),
+            "summary": self.get_summary(data),
             "data": data,
         }
 

@@ -9,7 +9,8 @@ import { useAnimation } from './AnimationProvider';
 const EASE_OUT = [0.16, 1, 0.3, 1];
 
 /**
- * A number that counts up to `value` the first time it scrolls into view (full motion only).
+ * A number that counts up to `value` the first time it is in view (full motion only), after the
+ * entry's `delay` and for its `duration` (seconds).
  *
  * Screen readers and the layout only ever see the final value: while counting, the final value
  * stays in the flow with transparent text (it sizes the box and is what assistive tech reads) and
@@ -30,6 +31,7 @@ const CountUp = ({
     if (!counts || done || !inView) { return undefined; }
     const controls = animate(from, value, {
       duration: motion.options.duration ?? 1.6,
+      delay: motion.options.delay ?? 0,
       ease: EASE_OUT,
       onUpdate: (latest) => {
         if (digitsRef.current) { digitsRef.current.textContent = show(latest); }
@@ -56,7 +58,7 @@ CountUp.propTypes = {
   from: PropTypes.number,
   /** Number -> displayed string (e.g. `intl.formatNumber`). */
   format: PropTypes.func,
-  /** Name of the animation entry (its `duration` option is used). */
+  /** Name of the animation entry (its `duration` and `delay` options are used). */
   animation: PropTypes.string,
   className: PropTypes.string,
 };
