@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { AnimatePresence, m } from 'framer-motion';
 import { useIntl } from '@edx/frontend-platform/i18n';
@@ -13,10 +13,16 @@ import { onMount, useAnimation, useAnimationLevel } from '../animations';
 import {
   introBackground, preloadIllustration, resolveBackground, summaryBackground,
 } from '../illustrations';
-import { AnimationSlot, FooterSlot, HeaderSlot } from '../plugin-slots';
+import {
+  AnimationSlot, FooterSlot, HeaderSlot, StartSlot,
+} from '../plugin-slots';
 import Story from '../story/Story';
-import { pickTrack } from '../music';
+import {
+  pickTrack, readSoundPreference, soundStartsOn, useMusicElement,
+} from '../music';
+import { useAutoplayGate } from '../music/autoplay';
 import { isStatEmpty } from './cards/registry';
+import StartGate from './StartGate';
 import IntroSlide from './slides/IntroSlide';
 import StatSlide from './slides/StatSlide';
 import SummarySlide from './slides/SummarySlide';
@@ -47,9 +53,16 @@ const PendingNotice = ({ polling }) => {
 };
 PendingNotice.propTypes = { polling: PropTypes.bool.isRequired };
 
-/** The story: intro, one slide per stat that has something to show, summary. */
+/**
+ * The story: intro, one slide per stat that has something to show, summary.
+ *
+ * With music that should start by itself, the story waits until the browser says whether it may
+ * play sound (`useAutoplayGate`): if it may, the story starts with the music; if not, the start
+ * screen asks the user to press play, and the story starts (from its first slide) with that press.
+ */
 const Review = ({ review, polling = false }) => {
   const intl = useIntl();
+  const level = useAnimationLevel();
   const stats = useMemo(() => visibleStats(review.stats), [review.stats]);
   const summaryTone = lightSlideTone(review.theme);
   const slides = useMemo(() => buildSlides(stats, { summaryTone }), [stats, summaryTone]);
@@ -58,6 +71,15 @@ const Review = ({ review, polling = false }) => {
   // Picked once per visit: a poll (new review object) must not switch tracks.
   const musicSetting = JSON.stringify(review.theme?.music ?? null);
   const music = useMemo(() => pickTrack(JSON.parse(musicSetting)), [musicSetting]);
+  const [preference] = useState(readSoundPreference);
+  const audio = useMusicElement(music);
+  const gate = useAutoplayGate({ audio, needed: Boolean(music) && soundStartsOn(level === 'full', preference) });
+  const start = () => {
+    gate.start();
+    // The button goes away: keep the focus in the page, outside the story (it would pause it).
+    const main = document.getElementById('main');
+    if (main) { main.focus({ preventScroll: true }); }
+  };
 
   const slideTitle = useCallback((slide) => {
     if (slide.kind === 'intro') { return intl.formatMessage(messages.pageTitle, { year: review.year }); }
@@ -84,14 +106,31 @@ const Review = ({ review, polling = false }) => {
   };
 
   return (
-    <Story
-      slides={slides}
-      renderSlide={renderSlide}
-      slideTitle={slideTitle}
-      onShow={preload}
-      notice={<PendingNotice polling={polling} />}
-      music={music}
-    />
+    <>
+      {gate.phase === 'deciding' && (
+        // While the browser is asked: the intro's background only, so nothing flashes.
+        <div className="yir-slide yir-slide--intro yir-start-pending" aria-busy="true" data-testid="start-pending" />
+      )}
+      {gate.phase === 'story' && (
+        <Story
+          slides={slides}
+          renderSlide={renderSlide}
+          slideTitle={slideTitle}
+          onShow={preload}
+          notice={<PendingNotice polling={polling} />}
+          music={gate.silent ? null : music}
+          audio={audio}
+          startedByPress={gate.pressed}
+        />
+      )}
+      <AnimatePresence>
+        {gate.phase === 'gate' && (
+          <StartSlot key="start" review={review} start={start}>
+            <StartGate review={review} start={start} />
+          </StartSlot>
+        )}
+      </AnimatePresence>
+    </>
   );
 };
 

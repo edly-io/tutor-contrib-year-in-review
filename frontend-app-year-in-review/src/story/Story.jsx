@@ -74,10 +74,12 @@ SlideShell.propTypes = {
  *   Left/right follow the reading direction (flipped in right-to-left pages).
  * - With a `music` track: soft music in a loop and a sound on/off button next to the pause button.
  *   It fades out while the story is paused (pause button or hold) or the page is hidden. It does
- *   not start by itself with reduced motion, nor after the user turned the sound off.
+ *   not start by itself with reduced motion (unless the user turned the sound on before), nor after
+ *   the user turned it off.
  */
 const Story = ({
-  slides, renderSlide, slideTitle, onShow = undefined, notice = null, music = null,
+  slides, renderSlide, slideTitle, onShow = undefined, notice = null, music = null, audio = undefined,
+  startedByPress = false,
 }) => {
   const intl = useIntl();
   const level = useAnimationLevel();
@@ -88,6 +90,9 @@ const Story = ({
   const gesture = useRef(null);
   const suppressClick = useRef(false);
   const keyboardMode = useRef(false);
+  // Started by a press over the stage (start screen): the pointer already there does not pause the
+  // story (like after the play button) until it leaves the story once.
+  const hoverArmed = useRef(!startedByPress);
 
   const [position, setPosition] = useState({
     key: slides[0]?.key, index: 0, direction: 1, visit: 0,
@@ -117,7 +122,9 @@ const Story = ({
     return () => clearTimeout(holdTimer);
   }, [holding]);
   const [soundOn, toggleSound] = useSoundPreference(level === 'full');
-  useBackgroundMusic({ src: music, audible: Boolean(music) && soundOn && !(userPaused || held || hidden) });
+  useBackgroundMusic({
+    src: music, audio: music ? audio : null, audible: Boolean(music) && soundOn && !(userPaused || held || hidden),
+  });
   const running = playing && total > 1 && !(holding || hovering || focused || hidden);
   const duration = slideDuration(slide, timer);
 
@@ -206,9 +213,10 @@ const Story = ({
     }
   };
   const onPointerEnter = (event) => {
-    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') { setHovering(true); }
+    if (hoverArmed.current && event.pointerType !== 'touch' && event.pointerType !== 'pen') { setHovering(true); }
   };
   const onPointerLeave = () => {
+    hoverArmed.current = true;
     setHovering(false);
     if (gesture.current) { endGesture(); }
   };
@@ -364,6 +372,17 @@ Story.propTypes = {
   notice: PropTypes.node,
   /** URL of the background music (see `music/index.js`, `pickTrack`); none when null. */
   music: PropTypes.string,
+  /**
+   * The `<audio>` element of `music`, when the page made it (`useMusicElement`, e.g. for the
+   * autoplay check); the story makes its own when undefined.
+   */
+  // eslint-disable-next-line react/forbid-prop-types
+  audio: PropTypes.object,
+  /**
+   * Whether a press over the stage started the story (the start screen's play button): the pointer
+   * resting there then does not pause it until it leaves the story once.
+   */
+  startedByPress: PropTypes.bool,
 };
 
 export default Story;

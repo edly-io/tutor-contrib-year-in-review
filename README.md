@@ -336,18 +336,43 @@ The story plays soft background music in a loop, with a sound on/off button next
 button ("Turn sound off" / "Turn sound on" for screen readers). It uses the browser's own
 `<audio>` element: no player library.
 
-- **Autoplay**: the music tries to start when the story appears and fades in over about 2 s to a
-  low volume (0.35). When the browser blocks autoplay, it starts at the user's first interaction
-  with the page (pointer, touch or key). It fades out while the story is paused (pause button, or a
-  press held on the story), while the tab is hidden and when the user mutes it, fades back in on
-  resume, and stops when the page is left. Audio that fails to load or play stays silent; nothing
-  else changes.
+- **Autoplay check**: before the story starts, the page asks the browser whether it may play
+  sound by itself. With `navigator.getAutoplayPolicy('mediaelement')` (Firefox) the answer is
+  immediate: `allowed` -> yes, `allowed-muted` or `disallowed` -> no. Elsewhere the page calls
+  `play()` on the music itself, at volume 0: it plays -> yes; it is refused (`NotAllowedError`) ->
+  no; no answer within 2 s -> no; any other error (the track does not load...) -> the story starts
+  without music. Meanwhile the stage shows only the intro's background (no flash of the intro).
+  - **Yes**: the story starts with the music, which fades in over about 2 s to a low volume (0.35).
+  - **No**: the **start screen** (below) asks the user to press play.
+  - No check, and no start screen, when no sound is wanted: `music` `mode` `off` (or no track),
+    the user muted the music before, or reduced motion (below).
+- **Start screen**: the intro's frame (its background and illustration, the logo on its plate),
+  "Your 2026 in review", "Your highlights are ready. Press play to relive them." (message
+  `yearInReview.start.hint`; an empty translation shows no line) and a big round play button in
+  the theme's accent colors, with pulsing rings, a sweep of light and orbiting sparkles. The button
+  ("Play your 2026 year in review with music" for screen readers) has the focus when the screen
+  appears, works with Enter and Space, and plays the music within the press (the user's gesture
+  is what lets it play), saves the sound as on, and starts the story from its first slide (the
+  intro's animations and its timer start then, not before); the screen pops and zooms away into
+  the intro. The pointer resting where the button was does not pause the story. Its motion is in
+  the `startGate`, `startButton`, `startHalo`, `startShimmer`, `startOrbit` and `startSparkle`
+  animations, and a plugin can replace it (slot `org.openedx.frontend.year_in_review.start.v1`).
+- **Playback**: the music fades out while the story is paused (pause button, or a press held on
+  the story), while the tab is hidden and when the user mutes it, fades back in on resume, and
+  stops when the page is left. Audio that fails to load or play stays silent; nothing else
+  changes. If the browser still refuses to play, the music starts at the user's next interaction
+  with the page.
 - **Choice remembered**: the button's choice is saved in the browser (`localStorage` key
-  `yir-sound`), so a user who muted the music finds it muted on the next visit.
+  `yir-sound`), so a user who muted the music finds it muted on the next visit (and gets no start
+  screen).
 - **Reduced motion**: with the theme's `animations` set to `reduced` or `off`, or the system's
-  "reduce motion" setting, the music does not start by itself; the button still turns it on.
-- **Embedded**: an iframe must allow autoplay (`allow="autoplay; fullscreen"`), or the music waits
-  for the first interaction in the frame.
+  "reduce motion" setting, the music does not start by itself and the story waits for its play
+  button, as before; the sound button still turns the music on. Only a user who turned the sound
+  on before gets it by itself: then, when the browser blocks it, the start screen appears without
+  its decorative motion (a still glow and sparkles: no pulse, sweep or orbit), and after the press
+  the story waits for its play button.
+- **Embedded**: an iframe must allow autoplay (`allow="autoplay; fullscreen"`), or the start screen
+  is shown in the frame.
 
 `THEME` `music` chooses the track:
 
@@ -423,6 +448,7 @@ Configured with tutor-mfe's `PLUGIN_SLOTS` filter for the MFE name `year-in-revi
 |---|---|---|
 | `org.openedx.frontend.year_in_review.animations.v1` | the `AnimationProvider`, wrapping the whole page | `AnimationProvider`, `defaultAnimations` |
 | `org.openedx.frontend.year_in_review.header.v1` | Open edX header (none when embedded) | `review` (null while loading), `embedded` |
+| `org.openedx.frontend.year_in_review.start.v1` | the start screen, shown over the stage when the browser blocks the music (see [Music](#music)) | `review`, `start` (call it from a click or key handler: plays the music and starts the story) |
 | `org.openedx.frontend.year_in_review.hero.v1` | content of the intro slide: logo, year, greeting | `review`, `stats` (the ones with a slide), `headline` (a stat or null) |
 | `org.openedx.frontend.year_in_review.stat_card.v1` | content of each stat slide: title, description, visual | `stat`, `index` (0-based), `total` |
 | `org.openedx.frontend.year_in_review.summary.v1` | content of the summary slide | `review`, `stats`, `summaries` (`[{ id, type, label, value, unit }]`), `replay` |
@@ -483,7 +509,9 @@ the defaults (`src/animations/defaults.js`) are framer-motion variants (`hidden`
 | `slideValue` | the big value of a stat | `confetti` | burst on milestone slides (options `particles`, `spread`) |
 | `storyTimer` | options, not variants: seconds per slide (below) | `notice` | "still being prepared" notice |
 | `pair`, `pairPart` | pair visual: its parts popping in one after the other | `pairDivider`, `pairBar` | the divider between parts growing, each part's bar filling |
-| `confettiShower`, `confettiPiece` | confetti falling over the whole summary card each time it opens (options `pieces`, at most 150, `duration`, `spread`) and each piece's sway and spin | | |
+| `confettiShower`, `confettiPiece` | confetti falling over the whole summary card each time it opens (options `pieces`, at most 150, `duration`, `spread`) and each piece's sway and spin | `startGate` | the start screen: fades in, then zooms away (`exit`) once play is pressed |
+| `startButton` | its play button: pops in, `hover` (also on focus), `tap`, and its `exit` pop | `startHalo` | rings pulsing out of the button, full motion only (option `rings`, at most 4; `custom` = ring index) |
+| `startShimmer` | the sweep of light across the button, full motion only | `startOrbit`, `startSparkle` | the sparkles turning around the button and twinkling (option `sparkles`, at most 8; still with reduced or no motion) |
 
 `storyTimer` sets how long each slide stays before the next: `intro`, `summary` (0 = stays),
 per type (`number`, `list`, `bars`, `heatmap`, `highlight`, `pair`), per stat id (`'id:active_days': 10`)

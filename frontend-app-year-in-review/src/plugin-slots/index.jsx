@@ -14,6 +14,7 @@ import { AnimationProvider, DEFAULT_ANIMATIONS } from '../animations';
 export const SLOT_IDS = {
   animations: 'org.openedx.frontend.year_in_review.animations.v1',
   header: 'org.openedx.frontend.year_in_review.header.v1',
+  start: 'org.openedx.frontend.year_in_review.start.v1',
   hero: 'org.openedx.frontend.year_in_review.hero.v1',
   statCard: 'org.openedx.frontend.year_in_review.stat_card.v1',
   summary: 'org.openedx.frontend.year_in_review.summary.v1',
@@ -44,6 +45,15 @@ export const HeaderSlot = ({ review = null, embedded = false }) => (
   <PluginSlot id={SLOT_IDS.header} pluginProps={{ review, embedded }}>
     {embedded ? null : <SiteHeader />}
   </PluginSlot>
+);
+
+/**
+ * The start screen, shown over the stage when the browser blocks music autoplay. `start()` plays
+ * the music and the story from its first slide: call it from a click or key handler (the user's
+ * gesture is what lets the music play).
+ */
+export const StartSlot = ({ review, start, children = null }) => (
+  <PluginSlot id={SLOT_IDS.start} pluginProps={{ review, start }}>{children}</PluginSlot>
 );
 
 /**
@@ -91,6 +101,7 @@ const statShape = PropTypes.shape({ id: PropTypes.string, type: PropTypes.string
 
 AnimationSlot.propTypes = { level: PropTypes.string, children: PropTypes.node };
 HeaderSlot.propTypes = { review: reviewShape, embedded: PropTypes.bool };
+StartSlot.propTypes = { review: reviewShape.isRequired, start: PropTypes.func.isRequired, children: PropTypes.node };
 HeroSlot.propTypes = {
   review: reviewShape.isRequired, stats: PropTypes.arrayOf(statShape), headline: statShape, children: PropTypes.node,
 };

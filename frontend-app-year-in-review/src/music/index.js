@@ -5,7 +5,9 @@
  *   (`{ mode: 'random' | 'first' | 'off', tracks: [URLs] }`); configured tracks come before the
  *   built-in ones.
  * - `useSoundPreference(autoStart)`: the sound on/off state, remembered in localStorage.
- * - `useBackgroundMusic({ src, audible })`: plays `src` in a loop while `audible`, with fades.
+ * - `useMusicElement(src)`: the `<audio>` element of a track (for the autoplay check, `./autoplay.js`).
+ * - `useBackgroundMusic({ src, audible, audio })`: plays `src` (or the given element) in a loop while
+ *   `audible`, with fades.
  *
  * Audio never breaks the page: a track that fails to load or play just stays silent.
  */
@@ -60,11 +62,18 @@ export function writeSoundPreference(on) {
 }
 
 /**
- * `[soundOn, toggleSound]`. Sound starts on when `autoStart` (no reduced motion) and the user did
- * not turn it off before; the button's choice is saved. With reduced motion it starts off.
+ * Whether the sound starts on: with `autoStart` (full motion) unless the user turned it off before;
+ * without it (reduced motion) only when the user turned it on before.
+ */
+export function soundStartsOn(autoStart, preference = readSoundPreference()) {
+  return autoStart ? preference !== 'off' : preference === 'on';
+}
+
+/**
+ * `[soundOn, toggleSound]`, starting as `soundStartsOn(autoStart)`; the button's choice is saved.
  */
 export function useSoundPreference(autoStart) {
-  const initial = () => autoStart && readSoundPreference() !== 'off';
+  const initial = () => soundStartsOn(autoStart);
   const [soundOn, setSoundOn] = useState(initial);
   const toggled = useRef(false);
   useEffect(() => {
@@ -88,16 +97,65 @@ const setVolume = (audio, volume) => {
   }
 };
 
+const silently = (action) => {
+  try { action(); } catch (error) { /* silent */ }
+};
+
+/** A looping, preloaded `<audio>` element for `src`, at volume 0; null when audio is unavailable. */
+export function createMusicElement(src) {
+  if (!src || typeof window === 'undefined' || typeof window.Audio !== 'function') { return null; }
+  try {
+    const audio = new window.Audio();
+    audio.loop = true;
+    audio.preload = 'auto';
+    setVolume(audio, 0);
+    audio.src = src;
+    return audio;
+  } catch (error) {
+    return null;
+  }
+}
+
+/** Stops an element made by `createMusicElement` and lets it free its data. */
+export function releaseMusicElement(audio) {
+  if (!audio) { return; }
+  silently(() => {
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  });
+}
+
+/**
+ * The `<audio>` element of `src` (see `createMusicElement`), released when `src` changes or the
+ * component unmounts: `undefined` until it is made (after the first render), null without one.
+ */
+export function useMusicElement(src) {
+  const [audio, setAudio] = useState(undefined);
+  useEffect(() => {
+    const element = createMusicElement(src);
+    setAudio(element);
+    return () => releaseMusicElement(element);
+  }, [src]);
+  return audio;
+}
+
 /**
  * Plays `src` in a loop while `audible`: fades in to `MUSIC_VOLUME` over `FADE_IN_MS`, fades out
  * (then pauses) when `audible` turns false, stops when unmounted. When the browser blocks autoplay,
  * the music starts at the user's first interaction with the page.
+ *
+ * `audio`: an element made by the caller (`useMusicElement`, e.g. already started by the autoplay
+ * check) to use instead of making one; the caller releases it. Null: no music.
  */
-export function useBackgroundMusic({ src, audible }) {
-  const audioRef = useRef(null);
+export function useBackgroundMusic({ src, audible, audio: given = undefined }) {
+  const own = useMusicElement(given === undefined ? src : null);
+  const audio = (given === undefined ? own : given) || null;
+  const audioRef = useRef(audio);
   const audibleRef = useRef(audible);
   const fadeRef = useRef(null);
   const waitRef = useRef(null);
+  audioRef.current = audio;
   audibleRef.current = audible;
 
   const stopFade = () => {
@@ -114,13 +172,13 @@ export function useBackgroundMusic({ src, audible }) {
   };
 
   // Moves the volume to `target` over `ms` (by elapsed time, so throttled timers catch up).
-  const fadeTo = (audio, target, ms, done) => {
+  const fadeTo = (element, target, ms, done) => {
     stopFade();
-    const from = Number.isFinite(audio.volume) ? audio.volume : 0;
+    const from = Number.isFinite(element.volume) ? element.volume : 0;
     const startedAt = Date.now();
     const step = () => {
       const progress = ms > 0 ? Math.min(1, (Date.now() - startedAt) / ms) : 1;
-      setVolume(audio, from + (target - from) * progress);
+      setVolume(element, from + (target - from) * progress);
       if (progress >= 1) {
         stopFade();
         if (done) { done(); }
@@ -130,27 +188,27 @@ export function useBackgroundMusic({ src, audible }) {
     step();
   };
 
-  const start = (audio) => {
+  const start = (element) => {
     const onPlaying = () => {
-      if (audioRef.current !== audio) { return; }
+      if (audioRef.current !== element) { return; }
       stopWaiting();
       if (audibleRef.current) {
-        fadeTo(audio, MUSIC_VOLUME, FADE_IN_MS);
+        fadeTo(element, MUSIC_VOLUME, FADE_IN_MS);
       } else {
-        try { audio.pause(); } catch (error) { /* silent */ }
+        silently(() => element.pause());
       }
     };
     const onBlocked = (error) => {
-      if (audioRef.current !== audio || !error || error.name !== 'NotAllowedError' || waitRef.current) { return; }
+      if (audioRef.current !== element || !error || error.name !== 'NotAllowedError' || waitRef.current) { return; }
       // Autoplay blocked: try again at the first interaction (until a play succeeds).
       waitRef.current = () => {
-        if (audioRef.current === audio && audibleRef.current) { start(audio); }
+        if (audioRef.current === element && audibleRef.current) { start(element); }
       };
       INTERACTION_EVENTS.forEach((type) => document.addEventListener(type, waitRef.current, true));
     };
     let result;
     try {
-      result = audio.play();
+      result = element.play();
     } catch (error) {
       onBlocked(error);
       return;
@@ -163,43 +221,21 @@ export function useBackgroundMusic({ src, audible }) {
   };
 
   useEffect(() => {
-    if (!src || typeof window === 'undefined' || typeof window.Audio !== 'function') { return undefined; }
-    let audio;
-    try {
-      audio = new window.Audio();
-      audio.loop = true;
-      audio.preload = 'auto';
-      setVolume(audio, 0);
-      audio.src = src;
-    } catch (error) {
-      return undefined;
-    }
-    audioRef.current = audio;
-    return () => {
-      stopFade();
-      stopWaiting();
-      audioRef.current = null;
-      try {
-        audio.pause();
-        audio.removeAttribute('src');
-        audio.load();
-      } catch (error) {
-        // silent
-      }
-    };
-  }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) { return; }
+    if (!audio) { return undefined; }
     if (audible) {
       stopFade();
       start(audio);
     } else {
       stopWaiting();
-      fadeTo(audio, 0, FADE_OUT_MS, () => {
-        try { audio.pause(); } catch (error) { /* silent */ }
-      });
+      fadeTo(audio, 0, FADE_OUT_MS, () => silently(() => audio.pause()));
     }
-  }, [audible, src]); // eslint-disable-line react-hooks/exhaustive-deps
+    return undefined;
+  }, [audible, audio]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Another element, or unmounted: stop this one's fades and waits (and silence a given element).
+  useEffect(() => () => {
+    stopFade();
+    stopWaiting();
+    if (audio && given !== undefined) { silently(() => audio.pause()); }
+  }, [audio]); // eslint-disable-line react-hooks/exhaustive-deps
 }

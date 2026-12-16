@@ -199,6 +199,75 @@ const DEFAULT_ANIMATIONS = {
       },
     }),
   },
+  // ------------------------------------------------------------------------------- Start screen
+  // Shown when the browser blocks music autoplay (see src/music/autoplay.js). The screen fades in
+  // and reveals its lines (`slideItem`), then zooms away into the intro once the button is pressed
+  // (`exit`, passed down to the button and its decorations).
+  startGate: {
+    hidden: { opacity: 0 },
+    visible: { opacity: 1, transition: { duration: 0.35, staggerChildren: 0.12, delayChildren: 0.1 } },
+    exit: {
+      opacity: 0, scale: 1.08, transition: { duration: 0.5, delay: 0.15, ease: easeIn },
+    },
+  },
+  // The play button: pops in, lifts on hover and focus, presses in, and "pops" when it is pressed.
+  startButton: {
+    hidden: { opacity: 0, scale: 0.5 },
+    visible: {
+      opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 15 },
+    },
+    hover: { scale: 1.06, y: -4, transition: spring },
+    tap: { scale: 0.92, y: 0, transition: { duration: 0.1 } },
+    exit: {
+      opacity: 0,
+      scale: 1.4,
+      transition: { duration: 0.45, ease: easeOut, opacity: { duration: 0.45, ease: easeIn } },
+    },
+  },
+  // Rings that pulse out of the button (full motion only); `custom` is the ring's index. Option
+  // `rings` (how many, at most 4; 0 for none).
+  startHalo: {
+    rings: 3,
+    hidden: { opacity: 0, scale: 1 },
+    visible: (ring = 0) => ({
+      opacity: [0.8, 0],
+      scale: [1, 1.8],
+      transition: {
+        duration: 2.7, delay: 0.6 + ring * 0.9, repeat: Infinity, ease: 'easeOut',
+      },
+    }),
+    exit: { opacity: 0, transition: { duration: 0.15 } },
+  },
+  // A band of light sweeping across the button now and then (full motion only).
+  startShimmer: {
+    hidden: { x: '-130%' },
+    visible: {
+      x: ['-130%', '130%'],
+      transition: {
+        duration: 1.3, delay: 1.2, repeat: Infinity, repeatDelay: 2.4, ease: 'easeInOut',
+      },
+    },
+  },
+  // Sparkles around the button: the ring of sparkles turns slowly (`startOrbit`) and each one
+  // twinkles (`startSparkle`, `custom` is its index); still with reduced or no motion. Option
+  // `sparkles` (how many, at most 8; 0 for none).
+  startOrbit: {
+    hidden: { rotate: 0 },
+    visible: { rotate: 360, transition: { duration: 18, repeat: Infinity, ease: 'linear' } },
+  },
+  startSparkle: {
+    sparkles: 5,
+    hidden: { opacity: 0, scale: 0.4 },
+    visible: (index = 0) => ({
+      opacity: [0.35, 1, 0.35],
+      scale: [0.7, 1.15, 0.7],
+      transition: {
+        duration: 2.2, delay: 0.4 + index * 0.37, repeat: Infinity, ease: 'easeInOut',
+      },
+    }),
+    exit: { opacity: 0, scale: 0, transition: { duration: 0.25 } },
+  },
+
   // "Still being prepared" notice.
   notice: {
     hidden: { opacity: 0, y: -8 },

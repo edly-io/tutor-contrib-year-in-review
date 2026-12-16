@@ -744,6 +744,187 @@
   }
 }
 
+// ------------------------------------------------------------------------------------ Start screen
+
+// Shown over the stage when the browser blocks music autoplay (src/components/StartGate.jsx): the
+// intro's background, the title and a big play button. Its motion is in src/animations
+// (`startGate`, `startButton`, `startHalo`, `startShimmer`, `startOrbit`, `startSparkle`).
+.yir-start {
+  --yir-start-size: clamp(5rem, 30cqi, 8rem);
+
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+
+  // Zooming away into the intro: the story under it takes the pointer.
+  &[aria-hidden="true"] { pointer-events: none; }
+
+  &__body {
+    align-items: center;
+    gap: clamp(1rem, 5cqi, 2rem);
+    text-align: center;
+  }
+
+  &__control {
+    position: relative;
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: var(--yir-start-size);
+    height: var(--yir-start-size);
+    // Room for the rings and the sparkles around the button.
+    margin-block: calc(var(--yir-start-size) * .3);
+
+    // A soft, still glow behind the button (also without motion).
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -18%;
+      border-radius: 50%;
+      background: radial-gradient(circle, color-mix(in srgb, var(--yir-accent) 55%, transparent) 30%, transparent 70%);
+      pointer-events: none;
+    }
+  }
+
+  &__halo,
+  &__orbit {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  &__halo { inset: 0; }
+
+  &__ring {
+    position: absolute;
+    inset: 0;
+    border: 3px solid var(--yir-highlight);
+    border-radius: 50%;
+    background: radial-gradient(circle, transparent 50%, color-mix(in srgb, var(--yir-accent) 45%, transparent));
+    box-shadow: 0 0 1rem color-mix(in srgb, var(--yir-accent) 60%, transparent);
+    opacity: 0;
+  }
+
+  &__orbit { inset: -30%; }
+
+  &__sparkle-arm {
+    position: absolute;
+    inset: 0;
+  }
+
+  &__sparkle {
+    --yir-sparkle: clamp(.75rem, 4.2cqi, 1.25rem);
+
+    position: absolute;
+    inset-block-start: 0;
+    left: calc(50% - var(--yir-sparkle) / 2);
+    width: var(--yir-sparkle);
+    height: var(--yir-sparkle);
+    background: var(--yir-white);
+    clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+
+    &--1 {
+      inset-block-start: 9%;
+      background: var(--yir-highlight);
+      transform: scale(.75);
+    }
+
+    &--2 {
+      inset-block-start: 4%;
+      background: var(--pgn-color-accent-b, #ffee88);
+      transform: scale(.6);
+    }
+  }
+
+  &__button {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+    border: 2px solid color-mix(in srgb, var(--yir-white) 45%, transparent);
+    border-radius: 50%;
+    background:
+      linear-gradient(140deg,
+        color-mix(in srgb, var(--yir-accent) 70%, var(--yir-white)) 0%,
+        var(--yir-accent) 42%,
+        color-mix(in srgb, var(--yir-accent) 45%, var(--yir-primary)) 100%);
+    color: var(--yir-on-accent);
+    box-shadow:
+      0 1rem 2.25rem -.5rem color-mix(in srgb, var(--yir-accent) 70%, var(--yir-black)),
+      0 0 0 .375rem color-mix(in srgb, var(--yir-white) 10%, transparent),
+      inset 0 -.5rem 1rem color-mix(in srgb, var(--yir-black) 22%, transparent);
+    cursor: pointer;
+
+    &:focus { outline: none; }
+
+    &:focus-visible {
+      box-shadow:
+        0 0 0 .25rem var(--yir-ink),
+        0 0 0 .5rem var(--yir-white),
+        0 1rem 2.25rem -.5rem color-mix(in srgb, var(--yir-accent) 70%, var(--yir-black));
+    }
+  }
+
+  // A still gloss, and the band of light that sweeps across with full motion.
+  &__shine {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    background: radial-gradient(70% 55% at 32% 22%, color-mix(in srgb, var(--yir-white) 38%, transparent), transparent 70%);
+    pointer-events: none;
+  }
+
+  &__shimmer {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 34%, color-mix(in srgb, var(--yir-white) 55%, transparent) 50%, transparent 66%);
+    transform: translateX(-130%);
+  }
+
+  &__icon {
+    position: relative;
+    width: 48%;
+    height: 48%;
+    // The triangle's optical center is left of its box: nudge it right (not mirrored in RTL,
+    // like other media controls).
+    margin-left: 7%;
+
+    svg {
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(.375rem, 2cqi, .625rem);
+    max-width: 30rem;
+  }
+
+  &__title {
+    margin: 0;
+    color: inherit;
+    font-size: clamp(1.625rem, 8.4cqi, 2.75rem);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -.015em;
+    text-wrap: balance;
+  }
+
+  &__hint {
+    margin: 0;
+    font-size: clamp(.875rem, 3.8cqi, 1.0625rem);
+    font-weight: 600;
+    color: var(--yir-highlight);
+  }
+}
+
 // ---------------------------------------------------------------------------------- Stat visuals
 
 .yir-stat {
@@ -1277,6 +1458,9 @@
 
   .yir-stat__value { font-size: clamp(2.5rem, 17cqb, 6.5rem); }
   .yir-intro__year { font-size: clamp(3.5rem, 26cqb, 10rem); }
+  .yir-start { --yir-start-size: clamp(4rem, 24cqb, 7rem); }
+  .yir-start__title { font-size: clamp(1.375rem, 8cqb, 2.5rem); }
+  .yir-start__hint { font-size: clamp(.8125rem, 3.6cqb, 1rem); }
   .yir-summary { padding-inline-end: 42%; }
   .yir-summary__year { font-size: clamp(1.75rem, 10cqb, 3.5rem); }
 }

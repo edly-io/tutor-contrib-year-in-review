@@ -29,6 +29,14 @@ if (!window.PointerEvent) { window.PointerEvent = MouseEvent; }
 
 const timer = DEFAULT_ANIMATIONS.storyTimer;
 const renderPage = () => render(<IntlProvider locale="en"><YearInReviewPage /></IntlProvider>);
+const flush = () => act(async () => { await Promise.resolve(); });
+// With full motion and music, the story starts once the browser answered the autoplay check (here
+// jsdom's play() resolves: autoplay is allowed).
+const renderStarted = async () => {
+  const result = renderPage();
+  await flush();
+  return result;
+};
 
 const review = {
   available: true,
@@ -232,9 +240,9 @@ describe('YearInReviewPage', () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
 
-    it('moves on after each slide duration and stays on the summary', () => {
+    it('moves on after each slide duration and stays on the summary', async () => {
       loaded();
-      renderPage();
+      await renderStarted();
       expectSlide('Your 2026 in review', 1);
       tick(timer.intro * 1000 - 50);
       expectSlide('Your 2026 in review', 1);
@@ -252,9 +260,9 @@ describe('YearInReviewPage', () => {
       expectSlide('Your 2026 at a glance', SLIDE_COUNT);
     });
 
-    it('pauses while the pointer is over the story', () => {
+    it('pauses while the pointer is over the story', async () => {
       loaded();
-      renderPage();
+      await renderStarted();
       fireEvent.pointerEnter(story());
       tick(timer.intro * 3000);
       expectSlide('Your 2026 in review', 1);
@@ -264,9 +272,9 @@ describe('YearInReviewPage', () => {
       expectSlide('Learning activities completed', 2);
     });
 
-    it('pauses while pressed and held, and keeps the time already spent', () => {
+    it('pauses while pressed and held, and keeps the time already spent', async () => {
       loaded();
-      renderPage();
+      await renderStarted();
       tick(2000);
       const next = screen.getByRole('button', { name: 'Next slide' });
       fireEvent.pointerDown(next, { clientX: 10, clientY: 10 });
@@ -279,9 +287,9 @@ describe('YearInReviewPage', () => {
       expectSlide('Learning activities completed', 2);
     });
 
-    it('pauses while it has the keyboard focus', () => {
+    it('pauses while it has the keyboard focus', async () => {
       loaded();
-      renderPage();
+      await renderStarted();
       fireEvent.keyDown(window, { key: 'Tab' });
       act(() => screen.getByRole('button', { name: 'Next slide' }).focus());
       tick(timer.intro * 2000);
@@ -291,9 +299,9 @@ describe('YearInReviewPage', () => {
       expectSlide('Learning activities completed', 2);
     });
 
-    it('stops and starts with the pause button', () => {
+    it('stops and starts with the pause button', async () => {
       loaded();
-      renderPage();
+      await renderStarted();
       fireEvent.click(screen.getByRole('button', { name: 'Pause the story' }));
       tick(timer.intro * 3000);
       expectSlide('Your 2026 in review', 1);
@@ -302,9 +310,9 @@ describe('YearInReviewPage', () => {
       expectSlide('Learning activities completed', 2);
     });
 
-    it('announces slides only when the story is not playing by itself', () => {
+    it('announces slides only when the story is not playing by itself', async () => {
       loaded();
-      const { container } = renderPage();
+      const { container } = await renderStarted();
       const live = container.querySelector('[aria-live]');
       expect(live).toHaveAttribute('aria-live', 'off');
       fireEvent.click(screen.getByRole('button', { name: 'Pause the story' }));
@@ -371,9 +379,9 @@ describe('YearInReviewPage', () => {
   describe('summary confetti', () => {
     const shower = () => currentSlide().querySelector('[data-testid="confetti-shower"]');
 
-    it('showers confetti when the summary opens, and again after "Watch again"', () => {
+    it('showers confetti when the summary opens, and again after "Watch again"', async () => {
       loaded({ theme: {} });
-      renderPage();
+      await renderStarted();
       expect(screen.queryByTestId('confetti-shower')).toBeNull();
       fireEvent.keyDown(story(), { key: 'End' });
       const first = shower();

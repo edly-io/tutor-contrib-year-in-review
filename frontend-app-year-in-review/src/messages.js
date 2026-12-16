@@ -146,6 +146,16 @@ const messages = defineMessages({
     defaultMessage: 'Turn sound on',
     description: 'Button that plays the background music of the story',
   },
+  startButton: {
+    id: 'yearInReview.start.button',
+    defaultMessage: 'Play your {year} year in review with music',
+    description: 'Big play button of the start screen (shown when the browser blocks autoplay); starts the music and the story',
+  },
+  startHint: {
+    id: 'yearInReview.start.hint',
+    defaultMessage: 'Your highlights are ready. Press play to relive them.',
+    description: 'Line under the title of the start screen, shown when the browser blocks autoplay. Leave empty to show no line.',
+  },
   storyReplay: {
     id: 'yearInReview.story.replay',
     defaultMessage: 'Watch again',

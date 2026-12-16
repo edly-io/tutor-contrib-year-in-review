@@ -6,7 +6,7 @@ import { IntlProvider } from '@edx/frontend-platform/i18n';
 import { PLUGIN_OPERATIONS } from '@openedx/frontend-plugin-framework';
 
 import {
-  AnimationSlot, FooterSlot, HeaderSlot, HeroSlot, SLOT_IDS, StatCardSlot, SummarySlot,
+  AnimationSlot, FooterSlot, HeaderSlot, HeroSlot, SLOT_IDS, StartSlot, StatCardSlot, SummarySlot,
 } from '.';
 import { useAnimation } from '../animations';
 
@@ -155,6 +155,20 @@ describe('slide content slots', () => {
     renderIntl(<SummarySlot review={review} summaries={[{ id: 'a', label: 'Speeches given', value: 9 }]} replay={replay} />);
     screen.getByRole('button', { name: '2026: Speeches given' }).click();
     expect(replay).toHaveBeenCalled();
+  });
+
+  it('render the start screen by default, or a plugin given the review and start', () => {
+    const start = jest.fn();
+    const Gate = () => <p>gate</p>; // the default content (StartGate) takes the slot's props
+    const { unmount } = renderIntl(<StartSlot review={review} start={start}><Gate /></StartSlot>);
+    expect(screen.getByText('gate')).toBeInTheDocument();
+    unmount();
+    // eslint-disable-next-line react/prop-types
+    insert(SLOT_IDS.start, ({ review: r, start: go }) => <button type="button" onClick={go}>{`Start ${r.year}`}</button>);
+    renderIntl(<StartSlot review={review} start={start}><Gate /></StartSlot>);
+    expect(screen.queryByText('gate')).toBeNull();
+    screen.getByRole('button', { name: 'Start 2026' }).click();
+    expect(start).toHaveBeenCalled();
   });
 
   it('give an intro plugin the review, the stats and the headline', () => {
