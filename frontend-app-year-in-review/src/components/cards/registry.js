@@ -16,6 +16,7 @@ import HeatmapCard from './HeatmapCard';
 import HighlightCard from './HighlightCard';
 import ListCard from './ListCard';
 import NumberCard from './NumberCard';
+import PairCard from './PairCard';
 
 const byType = {
   number: NumberCard,
@@ -23,6 +24,7 @@ const byType = {
   bars: BarsCard,
   heatmap: HeatmapCard,
   highlight: HighlightCard,
+  pair: PairCard,
 };
 const byId = {};
 const emptyByType = {};

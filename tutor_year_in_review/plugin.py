@@ -52,6 +52,9 @@ hooks.Filters.CONFIG_DEFAULTS.add_items(
         ("YEAR_IN_REVIEW_DISABLED_STATS", ["library_publishes"]),
         # Snapshots of a year that is not over yet are recomputed after this many seconds.
         ("YEAR_IN_REVIEW_SNAPSHOT_TTL", 86400),
+        # A change to a stat's data (a signal in its `recompute_on`) recomputes the stored review of
+        # that user after this many seconds; a burst of changes costs one task.
+        ("YEAR_IN_REVIEW_RECOMPUTE_DELAY", 300),
         # Celery queue of the CMS workers, for author stats requested from the LMS.
         ("YEAR_IN_REVIEW_CMS_QUEUE", "edx.cms.core.default"),
         # Look of the MFE on top of the brand package; SiteConfiguration "YEAR_IN_REVIEW": {"THEME": ...}

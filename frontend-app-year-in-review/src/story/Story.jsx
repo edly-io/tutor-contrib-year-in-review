@@ -264,7 +264,7 @@ const Story = ({
         <AnimatePresence initial={false} custom={visualDirection}>
           <SlideShell key={`${slide.key}`} label={positionText} motionProps={motionProps}>
             {renderSlide(slide, {
-              index, total, replay, active: true,
+              index, total, replay, active: true, visit: position.visit,
             })}
           </SlideShell>
         </AnimatePresence>
@@ -319,7 +319,10 @@ Story.propTypes = {
   slides: PropTypes.arrayOf(PropTypes.shape({
     key: PropTypes.string.isRequired, kind: PropTypes.string, tone: PropTypes.oneOf(['dark', 'light']),
   })).isRequired,
-  /** `(slide, { index, total, replay, active }) => node`: the slide's content. */
+  /**
+   * `(slide, { index, total, replay, active, visit }) => node`: the slide's content. `visit` changes
+   * each time the story moves, e.g. to restart a slide's one-off effects when it is shown again.
+   */
   renderSlide: PropTypes.func.isRequired,
   /** `(slide) => string`: the slide's name for assistive technology. */
   slideTitle: PropTypes.func.isRequired,

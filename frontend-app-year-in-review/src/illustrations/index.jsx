@@ -6,13 +6,17 @@
  *
  * 1. `stat.background_image` from the API (the stat class's `background_image`, so a deployment
  *    sets or replaces it by overriding the stat in Python);
- * 2. the illustration registered for the stat id;
- * 3. the illustration registered for the stat type;
- * 4. the default illustration.
+ * 2. the illustration named by `stat.illustration` (the stat class's `illustration`): one of the
+ *    built-in names (`microphone`, `chat`, `badge`, `certificate`, `clipboard`, `people`, and the
+ *    generic ones listed in `NAMES`) or one registered with `registerIllustration({ name })`;
+ * 3. the illustration registered for the stat id;
+ * 4. the illustration registered for the stat type;
+ * 5. the default illustration.
  *
  * The intro slide uses the theme's `hero_image_url`, else the `intro` illustration; the summary
  * uses the `summary` illustration. Add or replace illustrations from a plugin or a fork:
  *
+ *   registerIllustration({ name: 'podium', component: Podium });     // for stats with illustration "podium"
  *   registerIllustration({ id: 'speeches_given', component: Podium });           // a component
  *   registerIllustration({ type: 'radar', load: () => import('./RadarArt') });   // lazy-loaded
  *   registerIllustration({ slide: 'intro', component: MyClassroom });
@@ -38,24 +42,52 @@ const loaders = {
   'type:bars': () => import(/* webpackChunkName: "yir-art-columns" */ './art/Columns'),
   'type:heatmap': () => import(/* webpackChunkName: "yir-art-mosaic" */ './art/Mosaic'),
   'type:highlight': () => import(/* webpackChunkName: "yir-art-medal" */ './art/Medal'),
+  'type:pair': () => import(/* webpackChunkName: "yir-art-chat" */ './art/Chat'),
+  // By name (a stat's `illustration`).
+  'name:microphone': () => import(/* webpackChunkName: "yir-art-microphone" */ './art/Microphone'),
+  'name:chat': () => import(/* webpackChunkName: "yir-art-chat" */ './art/Chat'),
+  'name:badge': () => import(/* webpackChunkName: "yir-art-badge" */ './art/Badge'),
+  'name:certificate': () => import(/* webpackChunkName: "yir-art-certificate" */ './art/Certificate'),
+  'name:clipboard': () => import(/* webpackChunkName: "yir-art-clipboard" */ './art/Clipboard'),
+  'name:people': () => import(/* webpackChunkName: "yir-art-people" */ './art/People'),
+  // The art of the built-in stats, by name too, for custom stats that want it.
+  'name:books': () => import(/* webpackChunkName: "yir-art-books" */ './art/Books'),
+  'name:checklist': () => import(/* webpackChunkName: "yir-art-checklist" */ './art/Checklist'),
+  'name:trophy': () => import(/* webpackChunkName: "yir-art-trophy" */ './art/Trophy'),
+  'name:diploma': () => import(/* webpackChunkName: "yir-art-diploma" */ './art/Diploma'),
+  'name:calendar': () => import(/* webpackChunkName: "yir-art-calendar" */ './art/Calendar'),
+  'name:flame': () => import(/* webpackChunkName: "yir-art-flame" */ './art/Flame'),
+  'name:team': () => import(/* webpackChunkName: "yir-art-team" */ './art/Team'),
+  'name:library': () => import(/* webpackChunkName: "yir-art-library" */ './art/Library'),
+  'name:medal': () => import(/* webpackChunkName: "yir-art-medal" */ './art/Medal'),
+  'name:celebration': () => import(/* webpackChunkName: "yir-art-celebration" */ './art/Celebration'),
+  'name:lightbulb': () => import(/* webpackChunkName: "yir-art-lightbulb" */ './art/Lightbulb'),
   default: () => import(/* webpackChunkName: "yir-art-lightbulb" */ './art/Lightbulb'),
 };
 
 const components = {};
 
-const keyFor = ({ id, type, slide }) => {
+/** Names a stat's `illustration` can take without registering anything. */
+export const NAMES = Object.keys(loaders).filter((key) => key.startsWith('name:')).map((key) => key.slice(5));
+
+const keyFor = ({
+  id, type, slide, name,
+}) => {
   if (slide) { return slide; }
+  if (name) { return `name:${name}`; }
   if (id) { return `id:${id}`; }
   if (type) { return `type:${type}`; }
   return null;
 };
 
 export function registerIllustration({
-  id, type, slide, component, load,
+  id, type, slide, name, component, load,
 }) {
-  const key = keyFor({ id, type, slide });
+  const key = keyFor({
+    id, type, slide, name,
+  });
   if (!key || (!component && !load)) {
-    throw new Error('registerIllustration needs a component or a load function, and an id, a type or a slide');
+    throw new Error('registerIllustration needs a component or a load function, and a name, an id, a type or a slide');
   }
   if (component) {
     components[key] = component;
@@ -68,9 +100,15 @@ export function registerIllustration({
 
 const has = (key) => Boolean(key && (components[key] || loaders[key]));
 
-/** Key of the illustration for a stat: its id's, else its type's, else `default`. */
+const nameKey = (name) => (typeof name === 'string' && name.trim() ? `name:${name.trim()}` : null);
+
+/**
+ * Key of the illustration for a stat: the one its `illustration` names, else its id's, else its
+ * type's, else `default`. An unknown name is skipped.
+ */
 export function illustrationKey(stat) {
-  return [stat?.id && `id:${stat.id}`, stat?.type && `type:${stat.type}`].find(has) || 'default';
+  return [nameKey(stat?.illustration), stat?.id && `id:${stat.id}`, stat?.type && `type:${stat.type}`]
+    .find(has) || 'default';
 }
 
 /** Absolute (`https://`, `http://`) or root-relative (`/...`) image URL, else null. */

@@ -26,6 +26,8 @@ DEFAULTS = {
     "WINDOW_END": "01-31",
     "DISABLED_STATS": [],
     "SNAPSHOT_TTL": 86400,
+    # Seconds between a signal of a stat's `recompute_on` and the (debounced) recompute it triggers.
+    "RECOMPUTE_DELAY": 300,
     "CMS_QUEUE": "edx.cms.core.default",
     "MFE_URL": "",
     # Look of the MFE, on top of the brand package (Paragon tokens). Sent to the MFE in the review.
@@ -46,6 +48,7 @@ class Config:
     window_end: str
     disabled_stats: frozenset[str] = field(default_factory=frozenset)
     snapshot_ttl: int = 86400
+    recompute_delay: int = 300
     cms_queue: str = "edx.cms.core.default"
     mfe_url: str = ""
     theme: dict = field(default_factory=dict)
@@ -92,6 +95,7 @@ def build_config(settings_values: dict, site_values: dict) -> Config:
         window_end=str(merged["WINDOW_END"]),
         disabled_stats=frozenset(disabled),
         snapshot_ttl=int(merged["SNAPSHOT_TTL"]),
+        recompute_delay=max(0, int(merged.get("RECOMPUTE_DELAY", DEFAULTS["RECOMPUTE_DELAY"]))),
         cms_queue=str(merged["CMS_QUEUE"]),
         mfe_url=str(merged.get("MFE_URL") or ""),
         theme=clean_theme({**_as_dict(settings_values.get("THEME")), **_as_dict(site_values.get("THEME"))}),

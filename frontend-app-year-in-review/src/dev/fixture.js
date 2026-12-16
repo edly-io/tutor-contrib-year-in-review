@@ -52,6 +52,10 @@ function activityDays() {
 
 const summary = (stat) => {
   const { data } = stat;
+  if (stat.type === 'pair') { // as the backend: every part, as text and as parts
+    const parts = data.values.map(({ label, value }) => ({ label, value }));
+    return { label: stat.title, value: parts.map((p) => `${p.value} ${p.label}`).join(' · '), parts };
+  }
   let { value } = data;
   if (value === undefined && data.values) { value = data.values.reduce((a, b) => a + b, 0); }
   if (value === undefined && data.days) { value = Object.values(data.days).reduce((a, b) => a + b, 0); }
@@ -84,7 +88,18 @@ export function fixtureReview(params = new URLSearchParams()) {
       labels: months, values: perMonth, highlight_index: busiest,
     }, { description: 'Learning activities completed each month.' }),
     stat('activity_heatmap', 'heatmap', 'Your learning calendar', { days }),
-    stat('speeches_given', 'number', 'Speeches given', { value: 9 }, { description: 'A custom stat from another plugin.' }),
+    stat('speeches_given', 'number', 'Speeches given', { value: 9 }, {
+      description: 'A custom stat from another plugin.', illustration: 'microphone',
+    }),
+    stat('peer_feedback', 'pair', 'Feedback', {
+      values: [{ label: 'given', value: 24 }, { label: 'received', value: 31 }],
+    }, { illustration: 'chat' }),
+    stat('peer_reviews', 'pair', 'Peer reviews', {
+      values: [{ label: 'received', value: 12 }, { label: 'given', value: 9 }, { label: 'requested', value: 4 }],
+    }, { illustration: 'clipboard', description: 'Reviews of your work, and of others\' work.' }),
+    stat('badges_earned', 'number', 'Badges earned', { value: 14 }, { illustration: 'badge' }),
+    stat('program_certificates', 'number', 'Program certificates', { value: 2 }, { illustration: 'certificate' }),
+    stat('members_helped', 'number', 'Learners you helped', { value: 23 }, { illustration: 'people' }),
     stat('mentor_badge', 'ribbon', 'Mentor of the month', { value: 'Gold', label: 'Awarded in June' }),
     stat('course_team_roles', 'list', 'Course teams you joined', {
       value: 2, items: [{ id: 'c1', label: 'Data Literacy 101' }, { id: 'c2', label: 'Climate Science' }],

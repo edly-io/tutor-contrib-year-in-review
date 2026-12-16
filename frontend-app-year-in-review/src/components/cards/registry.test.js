@@ -1,6 +1,7 @@
 import { getCardComponent, isStatEmpty, registerCard } from './registry';
 import GenericCard from './GenericCard';
 import NumberCard from './NumberCard';
+import PairCard from './PairCard';
 import { buildCells, monthStarts, summarize } from './HeatmapCard';
 import { getStatIcon, registerStatIcon } from './icons';
 
@@ -8,6 +9,7 @@ describe('card registry', () => {
   it('picks by type, falls back to GenericCard', () => {
     expect(getCardComponent({ id: 'x', type: 'number' })).toBe(NumberCard);
     expect(getCardComponent({ id: 'x', type: 'nope' })).toBe(GenericCard);
+    expect(getCardComponent({ id: 'feedback', type: 'pair' })).toBe(PairCard);
   });
 
   it('prefers a component registered for the stat id', () => {
@@ -39,6 +41,16 @@ describe('stat icons', () => {
     expect(getStatIcon({ id: 'longest_streak', type: 'number' })).not.toBe(getStatIcon({ id: 'x', type: 'number' }));
     registerStatIcon({ type: 'radar', icon: Icon });
     expect(getStatIcon({ id: 'x', type: 'radar' })).toBe(Icon);
+  });
+
+  it('picks by illustration name between id and type', () => {
+    const Icon = () => null;
+    const mic = getStatIcon({ id: 'x', type: 'number', illustration: 'microphone' });
+    expect(mic).not.toBe(getStatIcon({ id: 'x', type: 'number' }));
+    expect(getStatIcon({ id: 'longest_streak', type: 'number', illustration: 'microphone' })).not.toBe(mic);
+    registerStatIcon({ illustration: 'podium', icon: Icon });
+    expect(getStatIcon({ id: 'x', type: 'number', illustration: 'podium' })).toBe(Icon);
+    expect(getStatIcon({ id: 'x', type: 'pair' })).not.toBe(getStatIcon({ id: 'x', type: 'number' }));
   });
 });
 

@@ -42,6 +42,7 @@ Tutor config (written into the LMS and CMS Django settings as `YEAR_IN_REVIEW`):
 | `YEAR_IN_REVIEW_WINDOW_END` | `"01-31"` | `MM-DD`, inclusive |
 | `YEAR_IN_REVIEW_DISABLED_STATS` | `["library_publishes"]` | stat ids hidden everywhere (`[]` to enable all; `library_publishes` needs a CMS Celery worker) |
 | `YEAR_IN_REVIEW_SNAPSHOT_TTL` | `86400` | seconds before a stored result of an unfinished year is recomputed |
+| `YEAR_IN_REVIEW_RECOMPUTE_DELAY` | `300` | seconds between a change to a stat's data (a signal in its `recompute_on`) and the recompute of that user's stored review; a burst of changes costs one task |
 | `YEAR_IN_REVIEW_THEME` | `{}` | look of the MFE on top of the brand package, see below |
 | `YEAR_IN_REVIEW_CMS_QUEUE` | `"edx.cms.core.default"` | Celery queue of the CMS workers |
 | `YEAR_IN_REVIEW_REPOSITORY`, `YEAR_IN_REVIEW_GIT_REF` | this repo, `master` | source used by the image builds |
@@ -115,6 +116,9 @@ class ForumPosts(BaseStat):
     audience = Audience.LEARNER
     service = Service.LMS  # Service.CMS for data only the CMS can read
     order = 300
+    illustration = "chat"  # built-in MFE artwork for its slide (see "Slide backgrounds")
+    # Recompute a user's stored result when this changes (see "Recompute on change").
+    recompute_on = (("django.db.models.signals.post_save", "forum.Post"),)
 
     def is_enabled(self, user, site=None):
         return True  # e.g. hide for some users or sites
@@ -149,7 +153,77 @@ Rules:
 
 `data` shapes per `type`: `number` `{"value", "unit"?}`, `list` `{"value", "items": [{"label"}]}`,
 `bars` `{"labels", "values", "highlight_index"?}`, `heatmap` `{"days": {"YYYY-MM-DD": n}}`,
-`highlight` `{"label", "value"}`.
+`highlight` `{"label", "value"}`, `pair` `{"values": [{"label", "value"}, ...]}` (2 or 3 parts).
+
+A `pair` shows two or three numbers side by side, e.g. feedback given and received:
+
+```python
+class Feedback(BaseStat):
+    id = "feedback"
+    title = _("Feedback")
+    type = StatType.PAIR
+    illustration = "chat"
+
+    def compute(self, ctx):
+        given, received = ...
+        return {"values": [{"label": _("given"), "value": given}, {"label": _("received"), "value": received}]}
+```
+
+It is empty when every part is 0. Its summary line names each part: `value` is
+`"12 given · 8 received"` and `parts` the numbers with their labels (the summary card shows them
+part by part).
+
+Other class attributes:
+- `illustration`: name of a built-in MFE illustration for the slide when there is no
+  `background_image`: `microphone`, `chat`, `badge`, `certificate`, `clipboard`, `people`, or the
+  art of the built-in stats (`books`, `checklist`, `trophy`, `diploma`, `calendar`, `flame`,
+  `team`, `library`, `medal`, `celebration`, `lightbulb`). Sent as `illustration` in the API.
+- `recompute_on` and `users_from_signal()`: see below.
+
+### Recompute on change
+
+Stored results of an unfinished year are otherwise recomputed only after `SNAPSHOT_TTL`. A stat
+that lists the signals that change its data in `recompute_on` is recomputed soon after a change:
+
+```python
+recompute_on = (
+    "openedx_events.learning.signals.CERTIFICATE_CREATED",  # a Signal, by dotted path
+    ("django.db.models.signals.post_save", "feedback.MemberFeedbackResponse"),  # (signal, "app_label.Model")
+)
+```
+
+Each item is the dotted path of a Django `Signal` (openedx-events `OpenEdxPublicSignal`s
+included), or a `(signal path, sender)` tuple, where the sender is `"app_label.ModelName"` or a
+class. Model signals (`post_save`, `post_delete`...) need a sender; one without is logged and
+skipped, as is any path that cannot be imported or model that is not installed.
+
+At startup (`AppConfig.ready`) the plugin connects these signals for the stats that run in this
+service, are not in the settings' `DISABLED_STATS` and are available (`required_apps`). When one
+fires:
+
+1. `users_from_signal(signal, sender, **kwargs)` (a classmethod) gives the ids of the users whose
+   review changed. The default reads the `user` / `user_id` arguments (a user or an id),
+   `instance.user_id` (model signals; `raw` fixture loads are ignored), and the `user` (`.id`) or
+   `user_id` of openedx-events data (`certificate.user.id`, `grade.user_id`...). Override it for
+   other shapes, e.g. both people of a feedback:
+
+   ```python
+   @classmethod
+   def users_from_signal(cls, signal, sender, instance=None, **kwargs):
+       return {instance.sender_id, instance.receiver_id} if instance else set()
+   ```
+
+2. Only users who already have a stored review for the current year (UTC) and the stat's service
+   are considered: users who never opened theirs cost nothing.
+3. The first change enqueues one `compute_user_review` task (`force=True`, only the changed
+   stats), `RECOMPUTE_DELAY` seconds later; later changes before it runs add their stat ids to
+   that task through a cache key per (service, user, year), so a burst costs one task. The task
+   clears the key when it starts.
+
+The receiver never raises into the code that sent the signal: errors are logged. The built-in
+learner stats recompute on `BlockCompletion` saves (completion stats), `COURSE_ENROLLMENT_CREATED`,
+`COURSE_PASSING_STATUS_UPDATED` and `CERTIFICATE_CREATED` (openedx-events). The cache must be
+shared by the web and worker processes (Open edX uses Redis or Memcached).
 
 ## How results are computed
 
@@ -270,17 +344,28 @@ background is, in this order:
    ```
 
    A picture that fails to load falls back to the illustration;
-2. the illustration registered for the stat id (all built-in stats have one);
-3. the illustration of the stat type (`number`, `list`, `bars`, `heatmap`, `highlight`);
-4. the default illustration.
+2. the illustration the stat names in `illustration` (an unknown name is skipped): `microphone`,
+   `chat`, `badge`, `certificate`, `clipboard`, `people`, the art of the built-in stats by name
+   (see [Adding a stat](#adding-a-stat)), or one registered with `registerIllustration({ name })`;
+3. the illustration registered for the stat id (all built-in stats have one);
+4. the illustration of the stat type (`number`, `list`, `bars`, `heatmap`, `highlight`, `pair`);
+5. the default illustration.
 
-The intro uses `THEME.hero_image_url`, else the classroom illustration; the summary has its own.
+The intro uses `THEME.hero_image_url`, else the classroom illustration: a scene in three depth
+layers (wall and window, the lesson screen and teacher, the learners at their desks) with a glow
+and dust motes in the light. With full motion the layers drift at different speeds (parallax),
+the glows breathe and the motes float; with reduced or no motion it is still (CSS in
+`src/index.scss`, `.yir-art--scene`, active only when the page's `data-animations` is `full`). The
+platform logo on the intro sits on a light plate (the regular `LOGO_URL`, or `THEME.logo_url`), so
+it stays readable over the dark art whatever its colors; with only a white logo the plate is dark.
+The summary has its own illustration.
 Pictures get a darker scrim so the text stays readable. A fork or a plugin can add or replace
 illustrations (`src/illustrations/index.jsx`):
 
 ```js
 import { registerIllustration } from './illustrations';
 
+registerIllustration({ name: 'podium', component: Podium });      // for stats with illustration = "podium"
 registerIllustration({ id: 'speeches_given', component: Podium });
 registerIllustration({ type: 'radar', load: () => import('./RadarArt') });  // lazy-loaded
 registerIllustration({ slide: 'intro', component: MyClassroom });
@@ -354,9 +439,11 @@ the defaults (`src/animations/defaults.js`) are framer-motion variants (`hidden`
 | `slideWords`, `slideWord` | titles revealed word by word | `list`, `chip` | list chips popping in |
 | `slideValue` | the big value of a stat | `confetti` | burst on milestone slides (options `particles`, `spread`) |
 | `storyTimer` | options, not variants: seconds per slide (below) | `notice` | "still being prepared" notice |
+| `pair`, `pairPart` | pair visual: its parts popping in one after the other | `pairDivider`, `pairBar` | the divider between parts growing, each part's bar filling |
+| `confettiShower`, `confettiPiece` | confetti falling over the whole summary card each time it opens (options `pieces`, at most 150, `duration`, `spread`) and each piece's sway and spin | | |
 
 `storyTimer` sets how long each slide stays before the next: `intro`, `summary` (0 = stays),
-per type (`number`, `list`, `bars`, `heatmap`, `highlight`), per stat id (`'id:active_days': 10`)
+per type (`number`, `list`, `bars`, `heatmap`, `highlight`, `pair`), per stat id (`'id:active_days': 10`)
 and `default`; `autoplay` (full motion, default `true`), `autoplayReduced` and `autoplayOff`
 (default `false`).
 
@@ -377,6 +464,7 @@ names are kept (for your own slides). There are two ways:
          slideWord: { hidden: { opacity: 0, y: 40 } },   // titles rise from further down
          storyTimer: { default: 8, 'id:activity_heatmap': 12 },
          confetti: { particles: 40 },
+         confettiShower: { pieces: 40 },                 // or null: no confetti on the summary
          heatmapCell: null,                              // calendar without the wave
        };""",
        )
@@ -429,10 +517,15 @@ import { Mic } from '@openedx/paragon/icons';
 registerCard({ type: 'radar', component: RadarCard, isEmpty: (stat) => !stat.data.axes?.length });
 registerCard({ id: 'speeches_given', component: SpeechesCard });
 registerStatIcon({ id: 'speeches_given', icon: Mic });
+registerStatIcon({ illustration: 'podium', icon: Mic });  // icon by illustration name (after id, before type)
 ```
 
+The built-in `pair` visual shows two or three numbers side by side, each counting up with its
+label, a divider between them and a bar with each part's share of the largest; it is a list for
+screen readers ("12 given", "8 received").
+
 A stat gets no slide when it is empty by the backend's rule (`data` missing, `value` 0 with no
-`items`, all-zero `values`, no non-zero `days`; `src/data/isEmpty.js`), or by the `isEmpty` given
+`items`, all-zero `values` or pair parts, no non-zero `days`; `src/data/isEmpty.js`), or by the `isEmpty` given
 with its visual. The "still being prepared" notice is shown while pending stats are polled (every
 15 s, at most 8 times); their slides are added as they arrive (the story stays on the current
 slide), and stats that never arrived are simply not shown.

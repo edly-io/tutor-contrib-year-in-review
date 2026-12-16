@@ -7,7 +7,7 @@ import { Replay } from '@openedx/paragon/icons';
 
 import messages from '../../messages';
 import {
-  TextReveal, onMount, useAnimation, withParent,
+  ConfettiShower, TextReveal, onMount, useAnimation, withParent,
 } from '../../animations';
 import { summaryBackground } from '../../illustrations';
 import { SummarySlot } from '../../plugin-slots';
@@ -21,7 +21,35 @@ const summaryShape = PropTypes.shape({
   label: PropTypes.string.isRequired,
   value: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
   unit: PropTypes.string,
+  parts: PropTypes.arrayOf(PropTypes.shape({ label: PropTypes.string, value: PropTypes.number })),
 });
+
+/** A summary tile's value: its parts ("12 given · 8 received") when it has some, else value and unit. */
+const SummaryValue = ({ summary }) => {
+  const intl = useIntl();
+  if (summary.parts?.length) {
+    return (
+      <span className="yir-summary__value yir-summary__value--parts">
+        {summary.parts.map((part, index) => (
+          // eslint-disable-next-line react/no-array-index-key
+          <span key={index} className="yir-summary__part">
+            {index > 0 && <span className="sr-only">, </span>}
+            <span className="yir-summary__part-value">{intl.formatNumber(part.value)}</span>
+            {part.label && <span className="yir-summary__part-label">{` ${part.label}`}</span>}
+          </span>
+        ))}
+      </span>
+    );
+  }
+  const unit = formatUnit(intl, summary.unit, summary.value);
+  return (
+    <span className="yir-summary__value">
+      {typeof summary.value === 'number' ? intl.formatNumber(summary.value) : summary.value}
+      {unit && <span className="yir-summary__unit">{unit}</span>}
+    </span>
+  );
+};
+SummaryValue.propTypes = { summary: summaryShape.isRequired };
 
 /**
  * Summary content: logo, the year, one tile per stat `summary` (built-in and custom stats alike,
@@ -46,18 +74,12 @@ export const SummaryContent = ({
       </div>
       {summaries.length > 0 && (
         <m.ul className="yir-summary__list" {...onMount(list)}>
-          {summaries.map((summary) => {
-            const unit = formatUnit(intl, summary.unit, summary.value);
-            return (
-              <m.li key={summary.id} className="yir-summary__item" data-stat-id={summary.id} {...withParent(tile)}>
-                <span className="yir-summary__label">{summary.label}</span>
-                <span className="yir-summary__value">
-                  {typeof summary.value === 'number' ? intl.formatNumber(summary.value) : summary.value}
-                  {unit && <span className="yir-summary__unit">{unit}</span>}
-                </span>
-              </m.li>
-            );
-          })}
+          {summaries.map((summary) => (
+            <m.li key={summary.id} className="yir-summary__item" data-stat-id={summary.id} {...withParent(tile)}>
+              <span className="yir-summary__label">{summary.label}</span>
+              <SummaryValue summary={summary} />
+            </m.li>
+          ))}
         </m.ul>
       )}
       <m.div className="yir-summary__footer" {...withParent(item)}>
@@ -87,9 +109,12 @@ SummaryContent.propTypes = {
   tone: PropTypes.oneOf(['dark', 'light']),
 };
 
-/** Last slide: the celebration illustration and the summary, in the summary slot. */
+/**
+ * Last slide: the celebration illustration, the summary (in the summary slot) and a confetti shower
+ * each time it opens (full motion only; "Watch again" and coming back open it again).
+ */
 const SummarySlide = ({
-  review, stats, summaries, replay = undefined,
+  review, stats, summaries, replay = undefined, visit = 0,
 }) => {
   const tone = lightSlideTone(review.theme);
   return (
@@ -97,6 +122,8 @@ const SummarySlide = ({
       <SummarySlot review={review} stats={stats} summaries={summaries} replay={replay}>
         <SummaryContent review={review} summaries={summaries} replay={replay} tone={tone} />
       </SummarySlot>
+      {/* A new shower each time the slide is shown, also when it comes back before it has left. */}
+      <ConfettiShower key={visit} seed={`summary-${review.year}`} />
     </SlideFrame>
   );
 };
@@ -106,6 +133,8 @@ SummarySlide.propTypes = {
   stats: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string })).isRequired,
   summaries: PropTypes.arrayOf(summaryShape).isRequired,
   replay: PropTypes.func,
+  /** Changes each time the story moves (see Story): restarts the confetti. */
+  visit: PropTypes.number,
 };
 
 export default SummarySlide;

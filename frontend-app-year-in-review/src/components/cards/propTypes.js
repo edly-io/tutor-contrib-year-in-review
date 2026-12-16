@@ -7,6 +7,7 @@ export const statPropType = PropTypes.shape({
   title: PropTypes.string,
   description: PropTypes.string,
   background_image: PropTypes.string,
+  illustration: PropTypes.string,
   // eslint-disable-next-line react/forbid-prop-types
   summary: PropTypes.object,
   // eslint-disable-next-line react/forbid-prop-types

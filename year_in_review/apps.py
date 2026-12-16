@@ -1,3 +1,5 @@
+import logging
+
 from django.apps import AppConfig
 from edx_django_utils.plugins import PluginSettings, PluginURLs
 
@@ -26,6 +28,12 @@ class YearInReviewConfig(AppConfig):
 
     def ready(self):
         from . import tasks  # noqa: F401 - register Celery tasks
+        from .recompute import connect_signals
         from .registry import autodiscover
 
         autodiscover()
+        # Stats' `recompute_on` signals -> debounced recompute of stored reviews (see recompute.py).
+        try:
+            connect_signals()
+        except Exception:  # noqa: BLE001 - e.g. duplicate stat ids: reported by the API, must not stop the service
+            logging.getLogger(__name__).exception("year_in_review: could not connect the recompute signals")

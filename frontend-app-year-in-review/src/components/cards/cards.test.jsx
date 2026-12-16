@@ -10,6 +10,7 @@ import HeatmapCard from './HeatmapCard';
 import HighlightCard from './HighlightCard';
 import ListCard, { MAX_CHIPS } from './ListCard';
 import NumberCard from './NumberCard';
+import PairCard, { MAX_PARTS, pairParts } from './PairCard';
 
 const renderCard = (ui, level) => render(
   <IntlProvider locale="en"><AnimationProvider level={level} variants={{ number: { duration: 0.05 } }}>{ui}</AnimationProvider></IntlProvider>,
@@ -46,6 +47,60 @@ describe('NumberCard', () => {
     bringIntoView();
     await waitFor(() => expect(container.querySelector('.yir-count__digits')).toBeNull());
     expect(screen.getByText('1,200')).toBeInTheDocument();
+  });
+});
+
+describe('PairCard', () => {
+  const feedback = (values) => ({
+    id: 'feedback', type: 'pair', title: 'Feedback', data: { values },
+  });
+
+  it('shows each part as a list item with its number and label, and decorative bars', () => {
+    const { container } = renderCard(<PairCard stat={feedback([
+      { label: 'given', value: 1200 }, { label: 'received', value: 600 },
+    ])}
+    />, 'off');
+    const items = screen.getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual(['1,200given', '600received']);
+    expect(container.querySelector('.yir-pair')).toHaveAttribute('data-parts', '2');
+    // One divider, between the parts; dividers and bars are hidden from assistive tech.
+    expect(container.querySelectorAll('.yir-pair__divider')).toHaveLength(1);
+    container.querySelectorAll('.yir-pair__divider, .yir-pair__track')
+      .forEach((element) => expect(element).toHaveAttribute('aria-hidden', 'true'));
+    // Bars show each part's share of the largest.
+    const bars = [...container.querySelectorAll('.yir-pair__bar')].map((bar) => bar.style.width);
+    expect(bars).toEqual(['100%', '50%']);
+  });
+
+  it('keeps at most three numeric parts', () => {
+    const parts = pairParts({
+      values: [
+        { label: 'a', value: 1 }, { label: 'b', value: 'x' }, null, { label: 'c', value: 0 },
+        { label: 'd', value: 4 }, { label: 'e', value: 5 },
+      ],
+    });
+    expect(parts.map((p) => p.label)).toEqual(['a', 'c', 'd']);
+    expect(parts).toHaveLength(MAX_PARTS);
+    expect(pairParts({})).toEqual([]);
+  });
+
+  it('gives all-zero parts empty bars', () => {
+    const { container } = renderCard(<PairCard stat={feedback([
+      { label: 'given', value: 0 }, { label: 'received', value: 0 },
+    ])}
+    />, 'off');
+    expect([...container.querySelectorAll('.yir-pair__bar')].map((bar) => bar.style.width)).toEqual(['0%', '0%']);
+  });
+
+  it('counts the numbers up when in view, then keeps the final values', async () => {
+    const { container } = renderCard(<PairCard stat={feedback([
+      { label: 'given', value: 12 }, { label: 'received', value: 8 },
+    ])}
+    />);
+    expect(container.querySelectorAll('.yir-count__digits')).toHaveLength(2);
+    bringIntoView();
+    await waitFor(() => expect(container.querySelector('.yir-count__digits')).toBeNull());
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['12given', '8received']);
   });
 });
 

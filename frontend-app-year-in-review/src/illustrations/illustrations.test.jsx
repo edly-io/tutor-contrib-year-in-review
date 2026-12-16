@@ -2,10 +2,16 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 
 import {
-  Illustration, illustrationKey, imageUrl, introBackground, registerIllustration, resolveBackground,
+  Illustration, NAMES, illustrationKey, imageUrl, introBackground, registerIllustration, resolveBackground,
   summaryBackground,
 } from '.';
+import Badge from './art/Badge';
+import Certificate from './art/Certificate';
+import Chat from './art/Chat';
 import Classroom from './art/Classroom';
+import Clipboard from './art/Clipboard';
+import Microphone from './art/Microphone';
+import People from './art/People';
 
 describe('slide backgrounds', () => {
   it('use the stat background_image first, then the illustration of its id, of its type, the default', () => {
@@ -17,6 +23,29 @@ describe('slide backgrounds', () => {
       .toEqual({ image: null, illustration: 'type:number' });
     expect(resolveBackground({ id: 'mentor_badge', type: 'ribbon' }))
       .toEqual({ image: null, illustration: 'default' });
+  });
+
+  it('use the illustration the stat names after its picture and before the art of its id and type', () => {
+    expect(resolveBackground({
+      id: 'active_days', type: 'number', illustration: 'microphone', background_image: '/a.jpg',
+    })).toEqual({ image: '/a.jpg', illustration: 'name:microphone' });
+    expect(resolveBackground({ id: 'active_days', type: 'number', illustration: 'chat' }))
+      .toEqual({ image: null, illustration: 'name:chat' });
+    expect(illustrationKey({ id: 'feedback', type: 'pair', illustration: ' clipboard ' })).toBe('name:clipboard');
+    // Unknown or blank names are skipped.
+    expect(illustrationKey({ id: 'active_days', type: 'number', illustration: 'nope' })).toBe('id:active_days');
+    expect(illustrationKey({ id: 'x', type: 'pair', illustration: '' })).toBe('type:pair');
+    expect(illustrationKey({ id: 'x', type: 'radar', illustration: null })).toBe('default');
+  });
+
+  it('ship the illustration names of the stat contract', () => {
+    expect(NAMES).toEqual(expect.arrayContaining(['microphone', 'chat', 'badge', 'certificate', 'clipboard', 'people']));
+  });
+
+  it('can be registered by name', () => {
+    const Podium = () => <svg data-testid="podium" />;
+    registerIllustration({ name: 'podium', component: Podium });
+    expect(illustrationKey({ id: 'x', type: 'number', illustration: 'podium' })).toBe('name:podium');
   });
 
   it('accept absolute and root-relative image URLs only', () => {
@@ -51,13 +80,28 @@ describe('slide backgrounds', () => {
 });
 
 describe('built-in illustrations', () => {
-  it('are decorative SVG scenes that fill the slide and use theme colors through classes', () => {
-    const { container } = render(<Classroom />);
+  it.each([
+    ['Classroom', Classroom], ['Microphone', Microphone], ['Chat', Chat], ['Badge', Badge],
+    ['Certificate', Certificate], ['Clipboard', Clipboard], ['People', People],
+  ])('%s is a decorative SVG scene that fills the slide and uses theme colors through classes', (_, Art) => {
+    const { container } = render(<Art />);
     const svg = container.querySelector('svg');
     expect(svg).toHaveAttribute('aria-hidden', 'true');
     expect(svg).toHaveAttribute('preserveAspectRatio', 'xMidYMid slice');
-    expect(container.querySelector('[fill^="#"]')).toBeNull();
-    expect(container.querySelectorAll('.a, .b, .c').length).toBeGreaterThan(0);
+    expect(container.querySelector('[fill^="#"], [stop-color], [fill^="rgb"]')).toBeNull();
+    expect(container.querySelectorAll('.a, .a2, .a3, .b, .b2, .c, .y').length).toBeGreaterThan(5);
+  });
+
+  it('draws the intro classroom in depth layers with a glow and floating motes (moved by CSS)', () => {
+    const { container } = render(<Classroom />);
+    expect(container.querySelector('svg')).toHaveClass('yir-art', 'yir-art--scene');
+    ['far', 'mid', 'near'].forEach((layer) => {
+      expect(container.querySelector(`.yir-art__layer--${layer}`)).not.toBeNull();
+    });
+    expect(container.querySelectorAll('.yir-art__glow').length).toBeGreaterThan(0);
+    const motes = container.querySelectorAll('.yir-art__mote');
+    expect(motes.length).toBeGreaterThan(8);
+    expect(motes[0].style.getPropertyValue('--yir-mote-duration')).toMatch(/s$/);
   });
 
   it('load lazily, one chunk each', async () => {

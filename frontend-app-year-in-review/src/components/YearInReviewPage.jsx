@@ -71,10 +71,10 @@ const Review = ({ review, polling = false }) => {
     preloadIllustration(background.illustration);
   }, [review.theme]);
 
-  const renderSlide = (slide, { replay }) => {
+  const renderSlide = (slide, { replay, visit }) => {
     if (slide.kind === 'intro') { return <IntroSlide review={review} stats={stats} empty={empty} />; }
     if (slide.kind === 'summary') {
-      return <SummarySlide review={review} stats={stats} summaries={summaries} replay={replay} />;
+      return <SummarySlide review={review} stats={stats} summaries={summaries} replay={replay} visit={visit} />;
     }
     return <StatSlide stat={slide.stat} index={slide.position} total={stats.length} />;
   };

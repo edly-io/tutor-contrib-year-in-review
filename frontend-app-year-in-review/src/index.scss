@@ -574,12 +574,66 @@
   .h3 { fill: color-mix(in srgb, var(--art-b) 65%, var(--art-b2)); }
   .h4 { fill: var(--art-b); }
 
+  // Gradient stops (glows and light beams of the scenes).
+  .yir-art__stop--glow { stop-color: var(--art-b2); }
+  .yir-art__stop--warm { stop-color: var(--art-y); }
+  .yir-art__stop--light { stop-color: var(--art-w); }
+
   .yir-slide--light & {
     --art-p: var(--yir-white);
     --art-s: color-mix(in srgb, var(--yir-primary) 6%, transparent);
     --art-s2: color-mix(in srgb, var(--yir-primary) 12%, transparent);
     --art-sh: color-mix(in srgb, var(--yir-primary) 18%, transparent);
   }
+}
+
+// Scenes with ambient motion (the intro classroom): layers drift at different speeds (parallax),
+// the glows breathe and dust motes float up. Full motion only: `data-animations` is `full` only
+// when the theme allows it and the system does not ask for reduced motion. Transforms and
+// opacity only.
+.yir-art__layer,
+.yir-art__glow,
+.yir-art__mote {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.yir-art__mote { opacity: .5; }
+
+.year-in-review[data-animations="full"] .yir-art--scene {
+  .yir-art__layer {
+    animation: yir-drift 16s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+
+  .yir-art__layer--far { --yir-drift-x: -3px; --yir-drift-y: 1.5px; animation-duration: 18s; }
+  .yir-art__layer--mid { --yir-drift-x: 5px; --yir-drift-y: -2px; animation-duration: 14s; }
+  .yir-art__layer--near { --yir-drift-x: -9px; --yir-drift-y: 2px; animation-duration: 11s; }
+
+  .yir-art__glow { animation: yir-glow 5s ease-in-out infinite alternate; }
+  .yir-art__glow--lamp { animation-duration: 3.6s; }
+
+  .yir-art__mote {
+    animation: yir-mote var(--yir-mote-duration, 10s) linear var(--yir-mote-delay, 0s) infinite;
+  }
+}
+
+@keyframes yir-drift {
+  from { transform: translate(0, 0); }
+  to { transform: translate(var(--yir-drift-x, 4px), var(--yir-drift-y, 2px)); }
+}
+
+@keyframes yir-glow {
+  from { opacity: .65; transform: scale(.94); }
+  to { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes yir-mote {
+  0% { opacity: 0; transform: translate(0, 0); }
+  15% { opacity: .85; }
+  50% { transform: translate(6px, -28px); }
+  85% { opacity: .6; }
+  100% { opacity: 0; transform: translate(-4px, -60px); }
 }
 
 // ------------------------------------------------------------------------------------------- Logo
@@ -608,6 +662,37 @@
   }
 
   &--plate-dark { background: var(--yir-ink); }
+
+  // The intro's logo: larger, on a plate that keeps it readable over the art and the dark
+  // background, whatever the logo's colors.
+  &--hero {
+    padding: clamp(.375rem, 1.8cqi, .625rem) clamp(.625rem, 3cqi, 1rem);
+    border-radius: .875rem;
+
+    .yir-logo__image {
+      max-width: min(13rem, 54cqi);
+      max-height: clamp(1.75rem, 8.5cqi, 2.75rem);
+    }
+  }
+
+  &--hero.yir-logo--plate-light {
+    border: 1px solid color-mix(in srgb, var(--yir-white) 70%, transparent);
+    background: color-mix(in srgb, var(--yir-white) 94%, var(--yir-primary));
+    box-shadow:
+      0 .5rem 1.5rem color-mix(in srgb, var(--yir-black) 35%, transparent),
+      0 0 0 4px color-mix(in srgb, var(--yir-white) 12%, transparent);
+  }
+
+  &--hero.yir-logo--plate-dark {
+    border: 1px solid color-mix(in srgb, var(--yir-white) 22%, transparent);
+    box-shadow: 0 .5rem 1.5rem color-mix(in srgb, var(--yir-black) 35%, transparent);
+  }
+}
+
+// The intro's top row is taller (the logo plate): it stays clear of the pause button.
+.yir-slide--intro .yir-slide__top {
+  inset-block-start: calc(1rem + 4px);
+  max-width: calc(100% - 2 * var(--yir-pad) - 3rem);
 }
 
 // ------------------------------------------------------------------------------------------ Intro
@@ -694,6 +779,83 @@
 
   &--bars &__value,
   &--heatmap &__value { font-size: clamp(2rem, 14cqi, 4rem); }
+}
+
+// Pair: two or three numbers side by side, a divider between them, a bar per part.
+.yir-pair {
+  display: flex;
+  align-items: stretch;
+  margin: .25rem 0 0;
+  padding: 0;
+  list-style: none;
+
+  &__part {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: .25rem;
+    min-width: 0;
+    padding-inline: clamp(.625rem, 4cqi, 1.5rem);
+
+    &:first-child { padding-inline-start: 0; }
+    &:last-child { padding-inline-end: 0; }
+  }
+
+  &__divider {
+    position: absolute;
+    inset-block: .25rem;
+    inset-inline-start: 0;
+    width: 2px;
+    border-radius: 1px;
+    background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--yir-white) 45%, transparent), transparent);
+    transform-origin: center;
+  }
+
+  &__value {
+    font-size: clamp(2.5rem, 17cqi, 5.5rem);
+    font-weight: 800;
+    line-height: .95;
+    letter-spacing: -.03em;
+    color: var(--yir-highlight);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  &[data-parts="3"] &__value { font-size: clamp(1.875rem, 11.5cqi, 4rem); }
+
+  &__part[data-part="1"] &__value { color: var(--yir-white); }
+  &__part[data-part="2"] &__value { color: color-mix(in srgb, var(--pgn-color-accent-b, #ffee88) 80%, var(--yir-white)); }
+
+  &__label {
+    font-size: clamp(.8125rem, 3.8cqi, 1.0625rem);
+    font-weight: 700;
+    letter-spacing: .02em;
+    opacity: .9;
+    overflow-wrap: anywhere;
+  }
+
+  &__track {
+    display: block;
+    height: .375rem;
+    margin-block-start: .375rem;
+    overflow: hidden;
+    border-radius: .25rem;
+    background: color-mix(in srgb, var(--yir-white) 14%, transparent);
+  }
+
+  &__bar {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--yir-highlight);
+    transform-origin: left center;
+
+    [dir="rtl"] & { transform-origin: right center; }
+  }
+
+  &__part[data-part="1"] &__bar { background: var(--yir-white); }
+  &__part[data-part="2"] &__bar { background: var(--pgn-color-accent-b, #ffee88); }
 }
 
 // Count-up: the final value keeps its place (transparent), the moving digits are drawn over it.
@@ -887,6 +1049,51 @@
   }
 }
 
+// Confetti shower (summary): lanes as tall as the card slide down, each carrying one piece at its
+// bottom, so the piece falls from above the top edge to below the bottom one. Transforms only.
+.yir-shower {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+
+  &__lane {
+    position: absolute;
+    inset-block: 0;
+    display: flex;
+    align-items: flex-end;
+    width: 0;
+    will-change: transform;
+    transform: translateY(-100%);
+  }
+
+  &__piece {
+    display: block;
+    flex: none;
+    width: calc(.5rem * var(--yir-piece-size, 1));
+    height: calc(.8rem * var(--yir-piece-size, 1));
+    border-radius: 1px;
+    will-change: transform;
+
+    &--round {
+      height: calc(.5rem * var(--yir-piece-size, 1));
+      border-radius: 50%;
+    }
+
+    &--strip {
+      width: calc(.3rem * var(--yir-piece-size, 1));
+      height: calc(1.1rem * var(--yir-piece-size, 1));
+    }
+
+    &--0 { background: var(--yir-primary); }
+    &--1 { background: var(--yir-accent); }
+    &--2 { background: var(--pgn-color-accent-a, #00bbf9); }
+    &--3 { background: var(--pgn-color-accent-b, #ffee88); }
+    &--4 { background: var(--yir-highlight); }
+  }
+}
+
 // ---------------------------------------------------------------------------------------- Summary
 
 .yir-summary {
@@ -952,6 +1159,26 @@
   }
 
   .yir-slide--dark &__value { color: var(--yir-highlight); }
+
+  // A pair's parts ("12 given · 8 received"): the numbers big, the labels small.
+  // Parts wrap onto their own lines in narrow tiles.
+  &__value--parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 .625em;
+    align-items: baseline;
+  }
+
+  &__part { white-space: nowrap; }
+
+  &__part-label {
+    font-size: .55em;
+    font-weight: 700;
+    color: var(--yir-text);
+    opacity: .8;
+  }
+
+  .yir-slide--dark &__part-label { color: var(--yir-white); }
 
   &__unit {
     margin-inline-start: .25em;

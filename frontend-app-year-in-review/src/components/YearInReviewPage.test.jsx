@@ -94,11 +94,14 @@ describe('YearInReviewPage', () => {
   describe('slides', () => {
     beforeEach(() => loaded({ theme: { animations: 'off' } }));
 
-    it('starts on the intro: the year, the platform logo for a dark background, one progress segment per slide', () => {
+    it('starts on the intro: the year, the platform logo on a plate, one progress segment per slide', () => {
       const { container } = renderPage();
       expect(screen.getByRole('heading', { level: 1, name: 'Your 2026 in review' })).toBeInTheDocument();
       expectSlide('Your 2026 in review', 1);
-      expect(within(currentSlide()).getByRole('img', { name: 'My Campus' })).toHaveAttribute('src', '/logo-white.svg');
+      // The regular logo (made for light backgrounds) on a light plate: readable over the dark art.
+      const logo = within(currentSlide()).getByRole('img', { name: 'My Campus' });
+      expect(logo).toHaveAttribute('src', '/logo.svg');
+      expect(logo.parentElement).toHaveClass('yir-logo--hero', 'yir-logo--plate-light');
       expect(container.querySelectorAll('.yir-progress__segment')).toHaveLength(SLIDE_COUNT);
       expect(container.querySelector('.yir-slide--intro')).toHaveAttribute('data-illustration', 'intro');
       expect(screen.getByRole('button', { name: 'Previous slide' })).toHaveAttribute('aria-disabled', 'true');
@@ -325,11 +328,13 @@ describe('YearInReviewPage', () => {
   });
 
   describe('logos and theme', () => {
-    it('uses the theme logo when set, on dark and light slides', () => {
+    it('uses the theme logo when set, on dark and light slides; on the intro always on a plate', () => {
       loaded({ theme: { animations: 'off', logo_url: 'https://cdn.example.com/logo.svg' } });
       renderPage();
-      expect(within(currentSlide()).getByRole('img', { name: 'My Campus' }))
-        .toHaveAttribute('src', 'https://cdn.example.com/logo.svg');
+      const intro = within(currentSlide()).getByRole('img', { name: 'My Campus' });
+      expect(intro).toHaveAttribute('src', 'https://cdn.example.com/logo.svg');
+      // A dark theme logo would vanish on the dark intro: the plate keeps it visible.
+      expect(intro.parentElement).toHaveClass('yir-logo--plate-light');
       fireEvent.keyDown(story(), { key: 'End' });
       expect(within(currentSlide()).getByRole('img', { name: 'My Campus' }))
         .toHaveAttribute('src', 'https://cdn.example.com/logo.svg');
@@ -349,6 +354,45 @@ describe('YearInReviewPage', () => {
       fireEvent.keyDown(story(), { key: 'End' });
       expect(container.querySelector('.yir-slide--summary')).toHaveClass('yir-slide--dark');
       expect(within(currentSlide()).getByRole('img', { name: 'My Campus' })).toHaveAttribute('src', '/logo-white.svg');
+    });
+  });
+
+  describe('intro logo with only a white platform logo', () => {
+    it('puts it on a dark plate', () => {
+      mergeConfig({ LOGO_URL: '', LOGO_WHITE_URL: '/only-white.svg' });
+      loaded({ theme: { animations: 'off' } });
+      renderPage();
+      const logo = within(currentSlide()).getByRole('img', { name: 'My Campus' });
+      expect(logo).toHaveAttribute('src', '/only-white.svg');
+      expect(logo.parentElement).toHaveClass('yir-logo--hero', 'yir-logo--plate-dark');
+    });
+  });
+
+  describe('summary confetti', () => {
+    const shower = () => currentSlide().querySelector('[data-testid="confetti-shower"]');
+
+    it('showers confetti when the summary opens, and again after "Watch again"', () => {
+      loaded({ theme: {} });
+      renderPage();
+      expect(screen.queryByTestId('confetti-shower')).toBeNull();
+      fireEvent.keyDown(story(), { key: 'End' });
+      const first = shower();
+      expect(first).not.toBeNull();
+      expect(first).toHaveAttribute('aria-hidden', 'true');
+      expect(first.querySelectorAll('.yir-shower__piece').length).toBe(DEFAULT_ANIMATIONS.confettiShower.pieces);
+      fireEvent.click(within(currentSlide()).getByRole('button', { name: 'Watch again' }));
+      expectSlide('Your 2026 in review', 1);
+      fireEvent.keyDown(story(), { key: 'End' });
+      expect(shower()).not.toBeNull();
+      expect(shower()).not.toBe(first); // a new shower
+    });
+
+    it.each(['reduced', 'off'])('shows no confetti with motion %s', (animations) => {
+      loaded({ theme: { animations } });
+      renderPage();
+      fireEvent.keyDown(story(), { key: 'End' });
+      expectSlide('Your 2026 at a glance', SLIDE_COUNT);
+      expect(screen.queryByTestId('confetti-shower')).toBeNull();
     });
   });
 

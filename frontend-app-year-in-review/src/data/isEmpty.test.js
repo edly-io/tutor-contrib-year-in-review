@@ -10,6 +10,8 @@ describe('isEmpty', () => {
     ['value 0 and no items', { data: { value: 0, items: [] } }],
     ['no value and empty items', { data: { items: [] } }],
     ['all-zero values', { data: { labels: ['a', 'b'], values: [0, 0] } }],
+    ['an all-zero pair', { data: { values: [{ label: 'given', value: 0 }, { label: 'received', value: 0 }] } }],
+    ['a pair without numbers', { data: { values: [{ label: 'given', value: '3' }, { label: 'received' }] } }],
     ['no values', { data: { labels: [], values: [] } }],
     ['no days', { data: { days: {} } }],
     ['only zero days', { data: { days: { '2026-01-01': 0 } } }],
@@ -23,6 +25,7 @@ describe('isEmpty', () => {
     ['a count with no items listed', { data: { value: 2, items: [] } }],
     ['items', { data: { value: 0, items: [{ label: 'x' }] } }],
     ['one non-zero bar', { data: { labels: ['a', 'b'], values: [0, 1] } }],
+    ['a pair with one non-zero part', { data: { values: [{ label: 'given', value: 0 }, { label: 'received', value: 2 }] } }],
     ['one active day', { data: { days: { '2026-01-01': 0, '2026-01-02': 2 } } }],
     ['an unknown shape', { data: { axes: [1] } }],
   ])('is not empty with %s', (_, stat) => {

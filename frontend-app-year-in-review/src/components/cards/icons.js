@@ -1,9 +1,12 @@
 import {
-  BarChart, CalendarMonth, EmojiEvents, Groups, Insights, LibraryBooks, LocalFireDepartment, School, TaskAlt,
-  Today, Verified, WorkspacePremium,
+  Assignment, BarChart, CalendarMonth, EmojiEvents, Forum, Groups, Insights, LibraryBooks, LocalFireDepartment,
+  MilitaryTech, Mic, People, School, SwapHoriz, TaskAlt, Today, Verified, WorkspacePremium,
 } from '@openedx/paragon/icons';
 
-/** Paragon icon per built-in stat id, then per type; add yours with `registerStatIcon`. */
+/**
+ * Paragon icon per built-in stat id, then per illustration name (`stat.illustration`), then per
+ * type; add yours with `registerStatIcon`.
+ */
 const byId = {
   courses_enrolled: School,
   units_completed: TaskAlt,
@@ -17,18 +20,36 @@ const byId = {
   library_publishes: LibraryBooks,
 };
 
+const byIllustration = {
+  microphone: Mic,
+  chat: Forum,
+  badge: MilitaryTech,
+  certificate: WorkspacePremium,
+  clipboard: Assignment,
+  people: People,
+};
+
 const byType = {
   number: Insights,
   list: LibraryBooks,
   bars: BarChart,
   heatmap: CalendarMonth,
   highlight: EmojiEvents,
+  pair: SwapHoriz,
 };
 
-export function registerStatIcon({ id, type, icon }) {
-  if (id) { byId[id] = icon; } else if (type) { byType[type] = icon; }
+export function registerStatIcon({
+  id, illustration, type, icon,
+}) {
+  if (id) {
+    byId[id] = icon;
+  } else if (illustration) {
+    byIllustration[illustration] = icon;
+  } else if (type) {
+    byType[type] = icon;
+  }
 }
 
 export function getStatIcon(stat) {
-  return byId[stat.id] || byType[stat.type] || Insights;
+  return byId[stat.id] || byIllustration[stat.illustration] || byType[stat.type] || Insights;
 }

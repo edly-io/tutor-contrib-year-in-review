@@ -19,7 +19,7 @@ export function pickHeadline(stats) {
     && typeof stat.data?.value === 'number' && stat.data.value > 0) || null;
 }
 
-/** Intro content: the platform logo, the year (counting up), a greeting and how to move on. */
+/** Intro content: the platform logo (on a plate), the year (counting up), a greeting and how to move on. */
 export const IntroContent = ({ review, empty = false }) => {
   const intl = useIntl();
   const { authenticatedUser } = useContext(AppContext);
@@ -33,7 +33,8 @@ export const IntroContent = ({ review, empty = false }) => {
   return (
     <m.div className="yir-slide__body yir-intro" {...onMount(text)}>
       <m.div className="yir-slide__top" {...withParent(item)}>
-        <Logo theme={review.theme} tone="dark" />
+        {/* On a plate: readable over the art whatever the logo's colors. */}
+        <Logo theme={review.theme} plate className="yir-logo--hero" />
       </m.div>
       <div className="yir-slide__text">
         <h1 className="yir-intro__title">

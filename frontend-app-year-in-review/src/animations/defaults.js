@@ -31,6 +31,7 @@ const DEFAULT_ANIMATIONS = {
     summary: 0,
     number: 6,
     highlight: 6,
+    pair: 7,
     list: 7,
     bars: 8,
     heatmap: 8,
@@ -136,6 +137,49 @@ const DEFAULT_ANIMATIONS = {
     visible: {
       opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 500, damping: 22 },
     },
+  },
+  // Pair (two or three numbers side by side): the parts pop in one after the other, the divider
+  // between them grows, and each part's bar fills from the start.
+  pair: {
+    hidden: {},
+    visible: { transition: { staggerChildren: 0.2, delayChildren: 0.35 } },
+  },
+  pairPart: {
+    hidden: { opacity: 0, y: 16, scale: 0.92 },
+    visible: {
+      opacity: 1, y: 0, scale: 1, transition: spring,
+    },
+  },
+  pairDivider: {
+    hidden: { opacity: 0, scaleY: 0 },
+    visible: { opacity: 1, scaleY: 1, transition: { duration: 0.6, ease: easeOut } },
+  },
+  pairBar: {
+    hidden: { scaleX: 0 },
+    visible: { scaleX: 1, transition: { duration: 0.9, delay: 0.5, ease: easeOut } },
+  },
+  // Confetti shower over the whole summary card when it opens (full motion only). Options:
+  // `pieces` (capped at 150), `duration` (seconds a piece takes to fall, +-30%), `spread` (seconds
+  // over which pieces start). Each piece is a lane as tall as the card that slides down
+  // (`confettiShower`) carrying a piece that sways and spins (`confettiPiece`); `custom` is the
+  // piece ({ duration, delay, sway, spin }). Set `confettiShower: null` to turn it off.
+  confettiShower: {
+    pieces: 72,
+    duration: 4,
+    spread: 2,
+    hidden: { y: '-100%' },
+    visible: (piece = {}) => ({
+      y: ['-100%', '8%'],
+      transition: { duration: piece.duration || 4, delay: piece.delay || 0, ease: [0.35, 0.05, 0.75, 0.95] },
+    }),
+  },
+  confettiPiece: {
+    hidden: { x: 0, rotate: 0 },
+    visible: (piece = {}) => ({
+      x: [0, piece.sway || 0, -(piece.sway || 0) * 0.6, (piece.sway || 0) * 0.3],
+      rotate: [0, piece.spin || 0],
+      transition: { duration: piece.duration || 4, delay: piece.delay || 0, ease: 'easeInOut' },
+    }),
   },
   // Confetti burst on highlight slides; `custom` is the particle ({ x, y, rotate, delay }).
   confetti: {

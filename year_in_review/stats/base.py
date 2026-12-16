@@ -24,8 +24,11 @@ Rules for subclasses:
   deployment may not have: an unavailable stat is not computed, stored or shown.
 - To change a stat, subclass it and keep its `id`: the subclass replaces it (see the registry).
   That is also how to give a built-in stat another `background_image`.
-- `background_image` is the picture behind the stat's story card; `get_summary()` is its line on
-  the final summary card (custom stats included).
+- `background_image` is the picture behind the stat's story card, `illustration` the name of a
+  built-in MFE illustration used when there is no picture; `get_summary()` is its line on the
+  final summary card (custom stats included).
+- `recompute_on` lists the signals after which a user's stored result is stale; the plugin then
+  recomputes it (debounced, see `year_in_review.recompute`). `users_from_signal()` says whose.
 - Intermediate base classes set `abstract = True` in their own body (it is not inherited).
 """
 
@@ -47,6 +50,7 @@ class StatType:
     HEATMAP = "heatmap"  # {"days": {"YYYY-MM-DD": int}}
     BARS = "bars"  # {"labels": [str], "values": [number]}
     HIGHLIGHT = "highlight"  # {"label": str, "value": str|number}
+    PAIR = "pair"  # {"values": [{"label": str, "value": number}, ...]} (2-3 parts, e.g. given/received)
 
 
 class Audience:
@@ -90,8 +94,17 @@ class BaseStat(abc.ABC):
     # Django app names (AppConfig.name) the stat reads from, checked by the default is_available().
     required_apps: tuple[str, ...] = ()
     # Picture behind the stat's story card: "https://…", or "/path" served by the LMS. Empty: the
-    # MFE's built-in illustration for this stat id or type.
+    # MFE's built-in illustration (`illustration`, else the one for this stat id or type).
     background_image: str = ""
+    # Name of a built-in MFE illustration (e.g. "microphone", "chat", "badge", "certificate",
+    # "clipboard", "people"), used when there is no `background_image`. Empty: the art for this
+    # stat id, else for its type.
+    illustration: str = ""
+    # Signals after which this stat's stored result for a user is stale. Each item is either the
+    # dotted path of a Signal (an openedx-events OpenEdxPublicSignal, or any Django Signal), or a
+    # (signal path, sender) tuple, where sender is "app_label.ModelName" or a class. Django model
+    # signals (post_save...) need a sender. See `users_from_signal()` and `year_in_review.recompute`.
+    recompute_on: tuple = ()
 
     @classmethod
     def is_abstract(cls) -> bool:
@@ -106,6 +119,35 @@ class BaseStat(abc.ABC):
         from django.apps import apps
 
         return all(apps.is_installed(app) for app in cls.required_apps)
+
+    @classmethod
+    def users_from_signal(cls, signal, sender, **kwargs) -> set[int]:
+        """
+        Ids of the users whose review this signal changes. Called for every signal of `recompute_on`:
+        keep it cheap (no queries if possible).
+
+        Default: the `user` / `user_id` keyword arguments (a user or an id), `instance.user_id`
+        (model signals), and the `user` (`.id`) or `user_id` of openedx-events data (e.g.
+        `certificate.user.id`). Override it for models with other fields (e.g. sender and receiver).
+        """
+        if kwargs.get("raw"):  # loaddata: not a real change
+            return set()
+        ids: set[int] = set()
+        for key in ("user", "user_id"):
+            _add_user_id(ids, kwargs.get(key))
+        instance = kwargs.get("instance")
+        if instance is not None:
+            _add_user_id(ids, getattr(instance, "user_id", None))
+        for key, value in kwargs.items():
+            if key in ("signal", "sender", "instance", "metadata", "user", "user_id") or value is None:
+                continue
+            if isinstance(value, str | bytes | int | float | bool | dict | list | tuple):
+                continue
+            # openedx-events data classes: CertificateData.user (UserData), PersistentCourseGradeData.user_id...
+            user_id = getattr(value, "user_id", None)
+            # `.user` only when there is no `user_id`: on a model it would be a query.
+            _add_user_id(ids, user_id if user_id is not None else getattr(value, "user", None))
+        return ids
 
     def is_enabled(self, user, site=None) -> bool:
         """Whether this user sees this stat on this site. Default: everyone."""
@@ -124,7 +166,10 @@ class BaseStat(abc.ABC):
         if "items" in data:
             return not data["items"] and not data.get("value")
         if "values" in data:
-            return not any(data["values"] or [])
+            values = data["values"] or []
+            if values and all(isinstance(v, dict) for v in values):  # pair: [{"label", "value"}, ...]
+                return not any(_number(v.get("value")) for v in values)
+            return not any(values)
         if "days" in data:
             return not any((data["days"] or {}).values())
         if "value" in data:
@@ -148,11 +193,15 @@ class BaseStat(abc.ABC):
         """
         The stat's line on the summary card: {"label", "value", "unit"?}, or None to leave it out.
 
-        Default: `value` (number or text), the sum of `values` (bars) or of `days` (heatmap).
-        Override it for custom data shapes.
+        Default: `value` (number or text), the sum of `values` (bars) or of `days` (heatmap). A pair
+        (`values` of `{"label", "value"}`) gives every part ("12 given · 8 received") as `value`,
+        and the parts as `parts`. Override it for custom data shapes.
         """
         if not isinstance(data, dict):
             return None
+        values = data.get("values")
+        if isinstance(values, list) and values and all(isinstance(v, dict) for v in values):
+            return self.get_pair_summary(values)
         value = data.get("value")
         if value is None and "values" in data:
             value = sum(v for v in data["values"] or [] if isinstance(v, int | float))
@@ -165,6 +214,18 @@ class BaseStat(abc.ABC):
             summary["unit"] = str(data["unit"])
         return summary
 
+    def get_pair_summary(self, values: list[dict]) -> dict | None:
+        """Summary of a pair: {"label", "value": "12 given · 8 received", "parts": [{"label", "value"}]}."""
+        parts = [
+            {"label": str(v.get("label") or ""), "value": _number(v.get("value"))}
+            for v in values
+            if isinstance(v.get("value"), int | float) and not isinstance(v.get("value"), bool)
+        ]
+        if not any(part["value"] for part in parts):
+            return None
+        text = " · ".join(f"{_format_number(part['value'])} {part['label']}".strip() for part in parts)
+        return {"label": str(self.title), "value": text, "parts": parts}
+
     def to_representation(self, data: dict) -> dict:
         return {
             "id": self.id,
@@ -174,9 +235,37 @@ class BaseStat(abc.ABC):
             "title": str(self.title),
             "description": str(self.description),
             "background_image": self.get_background_image(),
+            "illustration": (self.illustration or "").strip() or None,
             "summary": self.get_summary(data),
             "data": data,
         }
+
+
+def _number(value) -> int | float:
+    """A numeric value, 0 for anything else (booleans included)."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return 0
+    return value
+
+
+def _format_number(value: int | float) -> str:
+    return f"{value:,}" if isinstance(value, int) or float(value).is_integer() else f"{value:,.1f}"
+
+
+def _add_user_id(ids: set[int], value) -> None:
+    """Add a user id given as an int, a user (`.id`) or openedx-events UserData (`.id`)."""
+    if value is None or isinstance(value, bool):
+        return
+    if isinstance(value, int):
+        ids.add(value)
+        return
+    if isinstance(value, str):
+        if value.isdigit():
+            ids.add(int(value))
+        return
+    user_id = getattr(value, "id", None)
+    if isinstance(user_id, int) and not isinstance(user_id, bool):
+        ids.add(user_id)
 
 
 class CountStat(BaseStat):

@@ -77,3 +77,9 @@ def test_theme_accepts_relative_urls_and_animation_levels():
         "logo_url": "/static/logo.png",
         "animations": "off",
     }
+
+
+def test_recompute_delay_default_and_override():
+    assert build_config(DEFAULTS, {}).recompute_delay == 300
+    assert build_config({**DEFAULTS, "RECOMPUTE_DELAY": "60"}, {}).recompute_delay == 60
+    assert build_config({**DEFAULTS, "RECOMPUTE_DELAY": -5}, {}).recompute_delay == 0

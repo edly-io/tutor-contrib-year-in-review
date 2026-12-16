@@ -20,6 +20,25 @@ describe('buildSlides', () => {
 });
 
 describe('collectSummaries', () => {
+  it('keeps the parts of a pair summary, dropping unusable ones', () => {
+    expect(collectSummaries([{
+      id: 'feedback',
+      type: 'pair',
+      summary: {
+        label: 'Feedback',
+        value: '12 given · 8 received',
+        parts: [{ label: 'given', value: 12 }, { label: 'received', value: 8 }, { label: 'x', value: 'y' }, null],
+      },
+    }])).toEqual([{
+      id: 'feedback',
+      type: 'pair',
+      label: 'Feedback',
+      value: '12 given · 8 received',
+      unit: null,
+      parts: [{ label: 'given', value: 12 }, { label: 'received', value: 8 }],
+    }]);
+  });
+
   it('takes every stat summary, custom stats included, and skips missing or unusable ones', () => {
     expect(collectSummaries([
       { id: 'active_days', type: 'number', summary: { label: 'Active days', value: 42, unit: 'days' } },

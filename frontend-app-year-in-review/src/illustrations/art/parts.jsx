@@ -14,9 +14,9 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 
-export const Art = ({ children }) => (
+export const Art = ({ children, className = '' }) => (
   <svg
-    className="yir-art"
+    className={`yir-art ${className}`.trim()}
     viewBox="0 0 400 400"
     preserveAspectRatio="xMidYMid slice"
     aria-hidden="true"
@@ -27,7 +27,11 @@ export const Art = ({ children }) => (
     {children}
   </svg>
 );
-Art.propTypes = { children: PropTypes.node.isRequired };
+Art.propTypes = {
+  children: PropTypes.node.isRequired,
+  /** Extra classes, e.g. `yir-art--scene` for a scene with ambient motion (layers, glow, motes). */
+  className: PropTypes.string,
+};
 
 /** Four-pointed sparkle centred on (x, y). */
 export const Sparkle = ({

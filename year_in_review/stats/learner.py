@@ -14,6 +14,12 @@ from .base import BaseStat, CountStat, StatContext, StatType
 
 MAX_LIST_ITEMS = 20
 
+# Signals after which the stats recompute (see BaseStat.recompute_on), checked in the LMS.
+ON_COMPLETION = (("django.db.models.signals.post_save", "completion.BlockCompletion"),)
+ON_ENROLLMENT = ("openedx_events.learning.signals.COURSE_ENROLLMENT_CREATED",)
+ON_PASSING = ("openedx_events.learning.signals.COURSE_PASSING_STATUS_UPDATED",)
+ON_CERTIFICATE = ("openedx_events.learning.signals.CERTIFICATE_CREATED",)
+
 
 def completion_timestamps(ctx: StatContext) -> list:
     """When ctx.user completed blocks during the year (shared by the activity stats)."""
@@ -37,6 +43,7 @@ def activity_by_day(ctx: StatContext):
 class CoursesEnrolled(BaseStat):
     id = "courses_enrolled"
     required_apps = ("common.djangoapps.student",)
+    recompute_on = ON_ENROLLMENT
     title = _("Courses you joined")
     type = StatType.LIST
     order = 10
@@ -60,6 +67,7 @@ class CoursesEnrolled(BaseStat):
 class UnitsCompleted(BaseStat):
     id = "units_completed"
     required_apps = ("completion",)
+    recompute_on = ON_COMPLETION
     title = _("Learning activities completed")
     order = 20
 
@@ -71,6 +79,7 @@ class UnitsCompleted(BaseStat):
 class CoursesPassed(CountStat):
     id = "courses_passed"
     required_apps = ("lms.djangoapps.grades",)
+    recompute_on = ON_PASSING
     title = _("Courses passed")
     order = 30
 
@@ -85,6 +94,7 @@ class CoursesPassed(CountStat):
 class CertificatesEarned(CountStat):
     id = "certificates_earned"
     required_apps = ("lms.djangoapps.certificates",)
+    recompute_on = ON_CERTIFICATE
     title = _("Certificates earned")
     order = 40
 
@@ -99,6 +109,7 @@ class CertificatesEarned(CountStat):
 class ActiveDays(BaseStat):
     id = "active_days"
     required_apps = ("completion",)
+    recompute_on = ON_COMPLETION
     title = _("Days you learned")
     order = 50
 
@@ -110,6 +121,7 @@ class ActiveDays(BaseStat):
 class LongestStreak(BaseStat):
     id = "longest_streak"
     required_apps = ("completion",)
+    recompute_on = ON_COMPLETION
     title = _("Longest learning streak")
     order = 60
 
@@ -123,6 +135,7 @@ class LongestStreak(BaseStat):
 class ActivityByMonth(BaseStat):
     id = "activity_by_month"
     required_apps = ("completion",)
+    recompute_on = ON_COMPLETION
     title = _("Your year, month by month")
     type = StatType.BARS
     order = 70
@@ -141,6 +154,7 @@ class ActivityByMonth(BaseStat):
 class ActivityHeatmap(BaseStat):
     id = "activity_heatmap"
     required_apps = ("completion",)
+    recompute_on = ON_COMPLETION
     title = _("Your learning calendar")
     type = StatType.HEATMAP
     order = 80

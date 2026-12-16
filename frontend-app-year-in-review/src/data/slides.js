@@ -21,22 +21,33 @@ export function buildSlides(stats = [], { summaryTone = 'light' } = {}) {
 const isUsableValue = (value) => (typeof value === 'number' && Number.isFinite(value))
   || (typeof value === 'string' && value.trim() !== '');
 
+const summaryParts = (parts) => (Array.isArray(parts)
+  ? parts.filter((part) => part && typeof part.label === 'string'
+    && typeof part.value === 'number' && Number.isFinite(part.value))
+    .map((part) => ({ label: part.label, value: part.value }))
+  : []);
+
 /**
- * Lines of the summary slide: the `summary` of each stat (`{label, value, unit?}`, set by the
- * backend for built-in and custom stats alike), in the stats' order. Stats without one are left out.
+ * Lines of the summary slide: the `summary` of each stat (`{label, value, unit?, parts?}`, set by
+ * the backend for built-in and custom stats alike), in the stats' order. Stats without one are left
+ * out. `parts` (pairs: `[{ label, value }]`) are shown part by part, `value` is their text form.
  */
 export function collectSummaries(stats = []) {
   return stats
     .filter((stat) => stat?.summary && typeof stat.summary === 'object'
       && typeof stat.summary.label === 'string' && stat.summary.label.trim()
       && isUsableValue(stat.summary.value))
-    .map((stat) => ({
-      id: stat.id,
-      type: stat.type,
-      label: stat.summary.label,
-      value: stat.summary.value,
-      unit: typeof stat.summary.unit === 'string' && stat.summary.unit ? stat.summary.unit : null,
-    }));
+    .map((stat) => {
+      const parts = summaryParts(stat.summary.parts);
+      return {
+        id: stat.id,
+        type: stat.type,
+        label: stat.summary.label,
+        value: stat.summary.value,
+        unit: typeof stat.summary.unit === 'string' && stat.summary.unit ? stat.summary.unit : null,
+        ...(parts.length ? { parts } : {}),
+      };
+    });
 }
 
 /**

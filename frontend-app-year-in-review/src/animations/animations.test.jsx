@@ -4,9 +4,11 @@ import { render, screen } from '@testing-library/react';
 import { mergeConfig } from '@edx/frontend-platform';
 
 import {
-  AnimationProvider, Confetti, CountUp, DEFAULT_ANIMATIONS, TextReveal, mergeAnimations, onMount, onView, resolveLevel,
+  AnimationProvider, Confetti, ConfettiShower, CountUp, DEFAULT_ANIMATIONS, TextReveal, mergeAnimations, onMount,
+  onView, resolveLevel,
   useAnimation, useAnimationLevel, useAnimationOptions, withParent,
 } from '.';
+import { MAX_PIECES, makeShower } from './ConfettiShower';
 
 const Probe = ({ name }) => {
   const animation = useAnimation(name);
@@ -170,6 +172,45 @@ describe('CountUp', () => {
     );
     expect(container.querySelector('.yir-count')).toBeNull();
     expect(screen.getByText('7')).toBeInTheDocument();
+  });
+});
+
+describe('ConfettiShower', () => {
+  it('rains pieces across the whole width with full motion only', () => {
+    const { rerender } = render(<AnimationProvider><ConfettiShower /></AnimationProvider>);
+    const shower = screen.getByTestId('confetti-shower');
+    expect(shower).toHaveAttribute('aria-hidden', 'true');
+    expect(shower.querySelectorAll('.yir-shower__piece')).toHaveLength(DEFAULT_ANIMATIONS.confettiShower.pieces);
+    rerender(<AnimationProvider level="reduced"><ConfettiShower /></AnimationProvider>);
+    expect(screen.queryByTestId('confetti-shower')).toBeNull();
+    rerender(<AnimationProvider level="off"><ConfettiShower /></AnimationProvider>);
+    expect(screen.queryByTestId('confetti-shower')).toBeNull();
+  });
+
+  it('is tuned or turned off through the animation entries, with a capped piece count', () => {
+    const { rerender } = render(
+      <AnimationProvider variants={{ confettiShower: { pieces: 5000 } }}><ConfettiShower /></AnimationProvider>,
+    );
+    expect(screen.getByTestId('confetti-shower').querySelectorAll('.yir-shower__piece')).toHaveLength(MAX_PIECES);
+    rerender(<AnimationProvider variants={{ confettiShower: null }}><ConfettiShower /></AnimationProvider>);
+    expect(screen.queryByTestId('confetti-shower')).toBeNull();
+  });
+
+  it('spreads deterministic pieces over the width and the start window', () => {
+    const pieces = makeShower(40, { duration: 3, spread: 1.5, seed: 's' });
+    expect(pieces).toHaveLength(40);
+    expect(makeShower(40, { duration: 3, spread: 1.5, seed: 's' })).toEqual(pieces);
+    const xs = pieces.map((p) => p.x);
+    expect(Math.min(...xs)).toBeLessThan(10);
+    expect(Math.max(...xs)).toBeGreaterThan(90);
+    pieces.forEach((p) => {
+      expect(p.delay).toBeGreaterThanOrEqual(0);
+      expect(p.delay).toBeLessThanOrEqual(1.5);
+      expect(p.duration).toBeGreaterThanOrEqual(2.1);
+      expect(p.duration).toBeLessThanOrEqual(3.9);
+    });
+    expect(makeShower(-3)).toEqual([]);
+    expect(makeShower('x')).toEqual([]);
   });
 });
 
