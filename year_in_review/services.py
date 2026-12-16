@@ -212,7 +212,7 @@ def build_review(user, site=None, now: datetime | None = None) -> dict:
     """The review payload served to the MFE for `user` on `site` at `now`."""
     config = get_config(site)
     if not config.enabled:
-        return {"available": False}
+        return {"enabled": False, "available": False}
 
     now = now or timezone.now()
     tz = user_timezone(user)
@@ -220,9 +220,9 @@ def build_review(user, site=None, now: datetime | None = None) -> dict:
         period = current_period(now.astimezone(tz).date(), config.window_start, config.window_end)
     except WindowConfigError:
         log.exception("year_in_review: invalid WINDOW_START/WINDOW_END")
-        return {"available": False}
+        return {"enabled": True, "available": False}
     if period is None:
-        return {"available": False}
+        return {"enabled": True, "available": False}
 
     stats = [stat for stat in get_stats(config) if stat.is_enabled(user, site)]
     _, data_end = year_range(period.year, tz)
@@ -253,6 +253,7 @@ def build_review(user, site=None, now: datetime | None = None) -> dict:
             cards.append(stat.to_representation(data))
 
     return {
+        "enabled": True,
         "available": True,
         "year": period.year,
         "window": {"start": period.window_start.isoformat(), "end": period.window_end.isoformat()},

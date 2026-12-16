@@ -13,11 +13,13 @@ class MyYearInReviewView(APIView):
     """
     GET /api/year-in-review/v1/me/
 
-    The requesting user's review for the current site. Outside the review window, or when the
-    feature is disabled: {"available": false}. Otherwise:
+    The requesting user's review for the current site. `enabled` is the feature switch (settings
+    and SiteConfiguration `ENABLED`), so other apps (e.g. a dashboard) can tell whether to offer
+    the review at all. When disabled: {"enabled": false, "available": false}; enabled but outside
+    the review window: {"enabled": true, "available": false}. Otherwise:
 
         {
-          "available": true, "year": 2026,
+          "enabled": true, "available": true, "year": 2026,
           "window": {"start": "2026-12-01", "end": "2027-01-31"},
           "timezone": "Asia/Karachi",
           "stats": [{"id", "type", "audience", "order", "title", "description", "data"}, ...],

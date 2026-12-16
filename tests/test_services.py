@@ -125,22 +125,23 @@ def ids(review):
 
 def test_unavailable_when_disabled(settings, user):
     settings.YEAR_IN_REVIEW = {"ENABLED": False}
-    assert services.build_review(user, now=IN_WINDOW) == {"available": False}
+    assert services.build_review(user, now=IN_WINDOW) == {"enabled": False, "available": False}
 
 
 def test_unavailable_outside_window(user):
-    assert services.build_review(user, now=OUTSIDE_WINDOW) == {"available": False}
+    assert services.build_review(user, now=OUTSIDE_WINDOW) == {"enabled": True, "available": False}
 
 
 def test_unavailable_with_invalid_window(settings, user):
     settings.YEAR_IN_REVIEW = {"ENABLED": True, "WINDOW_START": "bad"}
-    assert services.build_review(user, now=IN_WINDOW) == {"available": False}
+    assert services.build_review(user, now=IN_WINDOW) == {"enabled": True, "available": False}
 
 
 def test_review_computes_lms_stats_and_asks_cms_for_the_rest(user, remote):
     review = services.build_review(user, now=IN_WINDOW)
 
     assert review["available"] is True
+    assert review["enabled"] is True
     assert review["year"] == 2026
     assert review["window"] == {"start": "2026-12-01", "end": "2027-01-31"}
     # empty stat hidden, broken stat skipped, staff-only stat hidden for a learner, CMS stat pending
