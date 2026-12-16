@@ -59,7 +59,8 @@ hooks.Filters.CONFIG_DEFAULTS.add_items(
         ("YEAR_IN_REVIEW_CMS_QUEUE", "edx.cms.core.default"),
         # Look of the MFE on top of the brand package; SiteConfiguration "YEAR_IN_REVIEW": {"THEME": ...}
         # overrides it key by key. Keys: primary, accent, background, text (CSS colors), logo_url,
-        # hero_image_url, animations ("full" | "reduced" | "off").
+        # hero_image_url, animations ("full" | "reduced" | "off"), music
+        # ({"mode": "random" | "first" | "off", "tracks": [https or root-relative URLs]}).
         ("YEAR_IN_REVIEW_THEME", {}),
         # Port of the year-in-review MFE dev server (`tutor dev`).
         ("YEAR_IN_REVIEW_MFE_DEV_PORT", DEFAULT_MFE_DEV_PORT),

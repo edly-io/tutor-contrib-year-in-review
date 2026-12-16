@@ -37,8 +37,11 @@ DEFAULTS = {
 THEME_COLOR_KEYS = ("primary", "accent", "background", "text")
 THEME_URL_KEYS = ("logo_url", "hero_image_url")
 THEME_ANIMATIONS = ("full", "reduced", "off")
+THEME_MUSIC_MODES = ("random", "first", "off")
 _COLOR = re.compile(r"^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s/]+\)|[a-zA-Z]{3,20})$")
 _URL = re.compile(r"^(https?://[^\s\"'<>()]+|/[^\s\"'<>()]*)$")
+# Music tracks: https or root-relative (not protocol-relative "//host") URLs only.
+_TRACK_URL = re.compile(r"^(https://[^\s\"'<>()]+|/(?!/)[^\s\"'<>()]*)$")
 
 
 @dataclass(frozen=True)
@@ -118,8 +121,34 @@ def clean_theme(theme: dict) -> dict:
             cleaned[key] = value.strip()
         elif key == "animations" and value in THEME_ANIMATIONS:
             cleaned[key] = value
+        elif key == "music" and isinstance(value, dict):
+            music = clean_music(value)
+            if music:
+                cleaned[key] = music
         else:
             log.warning("year_in_review: ignoring invalid THEME %s=%r", key, value)
+    return cleaned
+
+
+def clean_music(music: dict) -> dict:
+    """
+    THEME "music": {"mode": "random" | "first" | "off", "tracks": [URLs]}. Invalid parts are dropped
+    with a warning (the MFE then uses its defaults: mode "random", the built-in tracks).
+    """
+    cleaned = {}
+    for key, value in music.items():
+        if key == "mode" and value in THEME_MUSIC_MODES:
+            cleaned[key] = value
+        elif key == "tracks" and isinstance(value, list | tuple):
+            tracks = []
+            for track in value:
+                if isinstance(track, str) and _TRACK_URL.match(track.strip()):
+                    tracks.append(track.strip())
+                else:
+                    log.warning("year_in_review: ignoring invalid THEME music track %r", track)
+            cleaned[key] = tracks
+        else:
+            log.warning("year_in_review: ignoring invalid THEME music %s=%r", key, value)
     return cleaned
 
 

@@ -15,6 +15,7 @@ import {
 } from '../illustrations';
 import { AnimationSlot, FooterSlot, HeaderSlot } from '../plugin-slots';
 import Story from '../story/Story';
+import { pickTrack } from '../music';
 import { isStatEmpty } from './cards/registry';
 import IntroSlide from './slides/IntroSlide';
 import StatSlide from './slides/StatSlide';
@@ -54,6 +55,9 @@ const Review = ({ review, polling = false }) => {
   const slides = useMemo(() => buildSlides(stats, { summaryTone }), [stats, summaryTone]);
   const summaries = useMemo(() => collectSummaries(stats), [stats]);
   const empty = stats.length === 0 && !polling;
+  // Picked once per visit: a poll (new review object) must not switch tracks.
+  const musicSetting = JSON.stringify(review.theme?.music ?? null);
+  const music = useMemo(() => pickTrack(JSON.parse(musicSetting)), [musicSetting]);
 
   const slideTitle = useCallback((slide) => {
     if (slide.kind === 'intro') { return intl.formatMessage(messages.pageTitle, { year: review.year }); }
@@ -86,6 +90,7 @@ const Review = ({ review, polling = false }) => {
       slideTitle={slideTitle}
       onShow={preload}
       notice={<PendingNotice polling={polling} />}
+      music={music}
     />
   );
 };

@@ -242,7 +242,9 @@
   &[data-tone="light"] &__chrome { color: var(--yir-text); }
 
   &__toolbar {
+    display: flex;
     grid-column: 2;
+    gap: .5rem;
     pointer-events: auto;
   }
 

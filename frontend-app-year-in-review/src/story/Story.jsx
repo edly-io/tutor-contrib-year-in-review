@@ -6,7 +6,7 @@ import { AnimatePresence, m, useIsPresent } from 'framer-motion';
 import { isRtl, useIntl } from '@edx/frontend-platform/i18n';
 import { Icon } from '@openedx/paragon';
 import {
-  ChevronLeft, ChevronRight, Pause, PlayArrow,
+  ChevronLeft, ChevronRight, Pause, PlayArrow, VolumeOff, VolumeUp,
 } from '@openedx/paragon/icons';
 
 import messages from '../messages';
@@ -15,6 +15,7 @@ import {
 } from '../animations';
 import { autoplayDefault, slideDuration } from '../data/slides';
 import useStoryTimer from './useStoryTimer';
+import { useBackgroundMusic, useSoundPreference } from '../music';
 
 export const SWIPE_DISTANCE = 50; // px
 export const HOLD_MS = 250; // a press at least this long is a hold (pause), not a tap
@@ -71,9 +72,12 @@ SlideShell.propTypes = {
  *   play by itself, e.g. with reduced motion).
  * - Tap (or click) the left or right half, swipe, or use the arrow keys (Home/End too) to move.
  *   Left/right follow the reading direction (flipped in right-to-left pages).
+ * - With a `music` track: soft music in a loop and a sound on/off button next to the pause button.
+ *   It fades out while the story is paused (pause button or hold) or the page is hidden. It does
+ *   not start by itself with reduced motion, nor after the user turned the sound off.
  */
 const Story = ({
-  slides, renderSlide, slideTitle, onShow = undefined, notice = null,
+  slides, renderSlide, slideTitle, onShow = undefined, notice = null, music = null,
 }) => {
   const intl = useIntl();
   const level = useAnimationLevel();
@@ -101,6 +105,19 @@ const Story = ({
   const [hovering, setHovering] = useState(false);
   const [focused, setFocused] = useState(false);
   const hidden = usePageHidden();
+  const [userPaused, setUserPaused] = useState(false);
+  // A press is a hold (which fades the music) once it lasts HOLD_MS; a tap does not dip it.
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (!holding) {
+      setHeld(false);
+      return undefined;
+    }
+    const holdTimer = setTimeout(() => setHeld(true), HOLD_MS);
+    return () => clearTimeout(holdTimer);
+  }, [holding]);
+  const [soundOn, toggleSound] = useSoundPreference(level === 'full');
+  useBackgroundMusic({ src: music, audible: Boolean(music) && soundOn && !(userPaused || held || hidden) });
   const running = playing && total > 1 && !(holding || hovering || focused || hidden);
   const duration = slideDuration(slide, timer);
 
@@ -122,6 +139,7 @@ const Story = ({
       key: slides[0].key, index: 0, direction: 1, visit: previous.visit + 1,
     }));
     setPlaying(true);
+    setUserPaused(false);
     if (stageRef.current) { stageRef.current.focus({ preventScroll: true }); }
   };
 
@@ -210,6 +228,7 @@ const Story = ({
   };
   const togglePlaying = () => {
     setHovering(false); // the click itself should not leave the story paused by the hover
+    setUserPaused(playing);
     setPlaying((value) => !value);
   };
 
@@ -293,17 +312,30 @@ const Story = ({
             );
           })}
         </ol>
-        {total > 1 && (
+        {(total > 1 || music) && (
           <div className="yir-story__toolbar">
-            <button
-              type="button"
-              className="yir-story__button"
-              data-yir-control
-              aria-label={intl.formatMessage(playing ? messages.storyPause : messages.storyPlay)}
-              onClick={togglePlaying}
-            >
-              <Icon src={playing ? Pause : PlayArrow} />
-            </button>
+            {music && (
+              <button
+                type="button"
+                className="yir-story__button"
+                data-yir-control
+                aria-label={intl.formatMessage(soundOn ? messages.soundOff : messages.soundOn)}
+                onClick={toggleSound}
+              >
+                <Icon src={soundOn ? VolumeUp : VolumeOff} />
+              </button>
+            )}
+            {total > 1 && (
+              <button
+                type="button"
+                className="yir-story__button"
+                data-yir-control
+                aria-label={intl.formatMessage(playing ? messages.storyPause : messages.storyPlay)}
+                onClick={togglePlaying}
+              >
+                <Icon src={playing ? Pause : PlayArrow} />
+              </button>
+            )}
           </div>
         )}
         {notice}
@@ -330,6 +362,8 @@ Story.propTypes = {
   onShow: PropTypes.func,
   /** Shown over the slides, under the progress bars (e.g. the "still being prepared" notice). */
   notice: PropTypes.node,
+  /** URL of the background music (see `music/index.js`, `pickTrack`); none when null. */
+  music: PropTypes.string,
 };
 
 export default Story;

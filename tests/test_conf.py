@@ -79,6 +79,49 @@ def test_theme_accepts_relative_urls_and_animation_levels():
     }
 
 
+def test_theme_music_keeps_valid_mode_and_tracks():
+    from year_in_review.conf import clean_theme
+
+    music = {"mode": "first", "tracks": [" https://cdn.example.com/a.mp3 ", "/static/b.m4a"]}
+    assert clean_theme({"music": music}) == {
+        "music": {"mode": "first", "tracks": ["https://cdn.example.com/a.mp3", "/static/b.m4a"]}
+    }
+    assert clean_theme({"music": {"mode": "off"}}) == {"music": {"mode": "off"}}
+
+
+def test_theme_music_drops_invalid_values(caplog):
+    from year_in_review.conf import clean_theme
+
+    music = {
+        "mode": "loud",
+        "tracks": [
+            "http://insecure.example.com/a.mp3",
+            "//cdn.example.com/a.mp3",
+            "javascript:alert(1)",
+            "/static/ok.m4a",
+            42,
+        ],
+        "volume": 1,
+    }
+    with caplog.at_level("WARNING", logger="year_in_review.conf"):
+        assert clean_theme({"music": music}) == {"music": {"tracks": ["/static/ok.m4a"]}}
+    assert "THEME music mode='loud'" in caplog.text
+    assert "THEME music track 'http://insecure.example.com/a.mp3'" in caplog.text
+    assert "THEME music volume=1" in caplog.text
+    with caplog.at_level("WARNING", logger="year_in_review.conf"):
+        assert clean_theme({"music": "on"}) == {}
+        assert clean_theme({"music": {"tracks": "/static/a.m4a"}}) == {}
+    assert "THEME music='on'" in caplog.text
+
+
+def test_theme_music_site_value_replaces_settings_value():
+    config = build_config(
+        {**DEFAULTS, "THEME": {"music": {"mode": "off"}}},
+        {"THEME": {"music": {"tracks": ["/static/site.m4a"]}}},
+    )
+    assert config.theme == {"music": {"tracks": ["/static/site.m4a"]}}
+
+
 def test_recompute_delay_default_and_override():
     assert build_config(DEFAULTS, {}).recompute_delay == 300
     assert build_config({**DEFAULTS, "RECOMPUTE_DELAY": "60"}, {}).recompute_delay == 60

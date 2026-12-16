@@ -28,3 +28,11 @@ class IntersectionObserverMock {
 
 global.IntersectionObserver = IntersectionObserverMock;
 global.IntersectionObserverMock = IntersectionObserverMock;
+
+// jsdom does not implement media playback (it logs "Not implemented"): the story's background
+// music gets silent stand-ins. Tests spy on them to check the music.
+Object.assign(window.HTMLMediaElement.prototype, {
+  play() { return Promise.resolve(); },
+  pause() {},
+  load() {},
+});

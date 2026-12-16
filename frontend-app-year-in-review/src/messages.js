@@ -136,6 +136,16 @@ const messages = defineMessages({
     defaultMessage: 'Play the story',
     description: 'Button that makes the slides move on by themselves',
   },
+  soundOff: {
+    id: 'yearInReview.story.sound.off',
+    defaultMessage: 'Turn sound off',
+    description: 'Button that mutes the background music of the story',
+  },
+  soundOn: {
+    id: 'yearInReview.story.sound.on',
+    defaultMessage: 'Turn sound on',
+    description: 'Button that plays the background music of the story',
+  },
   storyReplay: {
     id: 'yearInReview.story.replay',
     defaultMessage: 'Watch again',
