@@ -16,8 +16,10 @@ class YearInReviewConfig(AppConfig):
         PluginURLs.CONFIG: {
             LMS: {
                 PluginURLs.NAMESPACE: "year_in_review",
-                PluginURLs.REGEX: r"^api/year-in-review/",
-                PluginURLs.RELATIVE_PATH: "api.urls",
+                # urls.py mounts the API under api/year-in-review/ and the public share page
+                # under year-in-review/shared/ (one URL config per project type).
+                PluginURLs.REGEX: r"^",
+                PluginURLs.RELATIVE_PATH: "urls",
             },
         },
         PluginSettings.CONFIG: {

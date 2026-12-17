@@ -5,6 +5,7 @@ SiteConfiguration key `YEAR_IN_REVIEW`.
 - Scalar keys: the site value wins.
 - DISABLED_STATS: a stat disabled in either place is disabled (union).
 - THEME: merged key by key (the site's keys win); invalid values are dropped with a warning.
+  A site's THEME "music" replaces the settings' "music" as a whole.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass, field
+from urllib.parse import unquote, urlsplit
 
 from django.conf import settings
 
@@ -30,6 +32,8 @@ DEFAULTS = {
     "RECOMPUTE_DELAY": 300,
     "CMS_QUEUE": "edx.cms.core.default",
     "MFE_URL": "",
+    # Whether users may share their review on a public page (see README, "Sharing").
+    "SHARING_ENABLED": True,
     # Look of the MFE, on top of the brand package (Paragon tokens). Sent to the MFE in the review.
     "THEME": {},
 }
@@ -37,7 +41,26 @@ DEFAULTS = {
 THEME_COLOR_KEYS = ("primary", "accent", "background", "text")
 THEME_URL_KEYS = ("logo_url", "hero_image_url")
 THEME_ANIMATIONS = ("full", "reduced", "off")
-THEME_MUSIC_MODES = ("random", "first", "off")
+THEME_MUSIC_MODES = ("on", "random", "off")
+# Older values still accepted: "first" (the first configured track, else the built-in one) is "on".
+THEME_MUSIC_MODE_ALIASES = {"first": "on"}
+# Ids of the tracks built into the MFE (frontend-app-year-in-review/src/music/tracks.js), in order;
+# the first one is the default.
+BUILT_IN_MUSIC_TRACKS = (
+    "warm-pages",
+    "sunny-desk",
+    "open-notebook",
+    "garden-path",
+    "bright-margins",
+    "small-wins",
+    "tea-break",
+    "next-chapter",
+    "kind-words",
+    "easy-steps",
+    "golden-hour",
+)
+_TRACK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+TRACK_TITLE_MAX_LENGTH = 80
 _COLOR = re.compile(r"^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s/]+\)|[a-zA-Z]{3,20})$")
 _URL = re.compile(r"^(https?://[^\s\"'<>()]+|/[^\s\"'<>()]*)$")
 # Music tracks: https or root-relative (not protocol-relative "//host") URLs only.
@@ -54,6 +77,7 @@ class Config:
     recompute_delay: int = 300
     cms_queue: str = "edx.cms.core.default"
     mfe_url: str = ""
+    sharing_enabled: bool = True
     theme: dict = field(default_factory=dict)
 
     def is_stat_disabled(self, stat_id: str) -> bool:
@@ -101,6 +125,7 @@ def build_config(settings_values: dict, site_values: dict) -> Config:
         recompute_delay=max(0, int(merged.get("RECOMPUTE_DELAY", DEFAULTS["RECOMPUTE_DELAY"]))),
         cms_queue=str(merged["CMS_QUEUE"]),
         mfe_url=str(merged.get("MFE_URL") or ""),
+        sharing_enabled=bool(merged.get("SHARING_ENABLED", DEFAULTS["SHARING_ENABLED"])),
         theme=clean_theme({**_as_dict(settings_values.get("THEME")), **_as_dict(site_values.get("THEME"))}),
     )
 
@@ -132,24 +157,94 @@ def clean_theme(theme: dict) -> dict:
 
 def clean_music(music: dict) -> dict:
     """
-    THEME "music": {"mode": "random" | "first" | "off", "tracks": [URLs]}. Invalid parts are dropped
-    with a warning (the MFE then uses its defaults: mode "random", the built-in tracks).
+    THEME "music": {"mode": "on" | "random" | "off", "default": "<track id>", "tracks": [...]}.
+
+    - mode: "on" (play the user's pick, else the default track), "random" (a random track per
+      visit unless the user picked one), "off" (no music). "first" is accepted as "on" (and, without
+      a "default", makes the first configured track the default, as it used to).
+    - default: the id of a built-in track (BUILT_IN_MUSIC_TRACKS) or of a configured one.
+    - tracks: extra tracks, each a URL (https or root-relative; id and title from the file name) or
+      {"id", "title", "url"}. Returned as {"id", "title", "url"} dicts.
+
+    Invalid parts are dropped with a warning (the MFE then uses its defaults: mode "on", the
+    built-in tracks, "warm-pages").
     """
     cleaned = {}
+    first_alias = False
+    default = None
     for key, value in music.items():
         if key == "mode" and value in THEME_MUSIC_MODES:
             cleaned[key] = value
+        elif key == "mode" and value in THEME_MUSIC_MODE_ALIASES:
+            cleaned[key] = THEME_MUSIC_MODE_ALIASES[value]
+            first_alias = True
         elif key == "tracks" and isinstance(value, list | tuple):
-            tracks = []
-            for track in value:
-                if isinstance(track, str) and _TRACK_URL.match(track.strip()):
-                    tracks.append(track.strip())
-                else:
-                    log.warning("year_in_review: ignoring invalid THEME music track %r", track)
-            cleaned[key] = tracks
+            cleaned[key] = _clean_tracks(value)
+        elif key == "default" and isinstance(value, str) and value.strip():
+            default = value.strip()
         else:
             log.warning("year_in_review: ignoring invalid THEME music %s=%r", key, value)
+    configured = [track["id"] for track in cleaned.get("tracks", [])]
+    if default is not None:
+        if default in BUILT_IN_MUSIC_TRACKS or default in configured:
+            cleaned["default"] = default
+        else:
+            log.warning("year_in_review: ignoring unknown THEME music default=%r", default)
+    elif first_alias and configured:
+        cleaned["default"] = configured[0]
     return cleaned
+
+
+def _clean_tracks(tracks) -> list[dict]:
+    """Configured music tracks as {"id", "title", "url"}; invalid ones dropped with a warning."""
+    cleaned = []
+    taken = set(BUILT_IN_MUSIC_TRACKS)
+    for value in tracks:
+        track = {"url": value} if isinstance(value, str) else value
+        url = track.get("url") if isinstance(track, dict) else None
+        if not isinstance(url, str) or not _TRACK_URL.match(url.strip()):
+            log.warning("year_in_review: ignoring invalid THEME music track %r", value)
+            continue
+        url = url.strip()
+        name = _track_name(url)
+        track_id = track.get("id")
+        if track_id is None:
+            track_id = _unique_id(_slug(name), taken)
+        elif not isinstance(track_id, str) or not _TRACK_ID.match(track_id.strip()) or track_id.strip() in taken:
+            log.warning("year_in_review: ignoring THEME music track with an invalid or duplicate id %r", track)
+            continue
+        track_id = track_id.strip()
+        title = track.get("title")
+        if not isinstance(title, str) or not title.strip():
+            if title is not None:
+                log.warning("year_in_review: ignoring invalid THEME music track title %r", title)
+            title = _title(name)
+        taken.add(track_id)
+        cleaned.append({"id": track_id, "title": title.strip()[:TRACK_TITLE_MAX_LENGTH], "url": url})
+    return cleaned
+
+
+def _track_name(url: str) -> str:
+    """The file name of a track URL, without its extension: "/static/our-anthem.mp3" -> "our-anthem"."""
+    path = unquote(urlsplit(url).path)
+    name = path.rstrip("/").rsplit("/", 1)[-1]
+    return name.rsplit(".", 1)[0] if "." in name.strip(".") else name
+
+
+def _slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:60] or "track"
+
+
+def _unique_id(base: str, taken: set) -> str:
+    candidate, number = base, 2
+    while candidate in taken:
+        candidate, number = f"{base}-{number}", number + 1
+    return candidate
+
+
+def _title(name: str) -> str:
+    words = re.sub(r"[-_\s]+", " ", name).strip().split(" ")
+    return " ".join(word[:1].upper() + word[1:] for word in words if word) or "Music"
 
 
 def get_config(site=None) -> Config:

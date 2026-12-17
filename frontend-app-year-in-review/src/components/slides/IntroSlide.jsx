@@ -12,6 +12,7 @@ import { introBackground } from '../../illustrations';
 import { HeroSlot } from '../../plugin-slots';
 import SlideFrame from '../../story/SlideFrame';
 import Logo from '../Logo';
+import { useReviewTitles } from '../ReviewContext';
 
 /** The first stat (in API order) with a positive numeric `value`, or null (a hero slot prop). */
 export function pickHeadline(stats) {
@@ -23,11 +24,23 @@ export function pickHeadline(stats) {
 export const IntroContent = ({ review, empty = false }) => {
   const intl = useIntl();
   const { authenticatedUser } = useContext(AppContext);
+  const titles = useReviewTitles();
   const text = useAnimation('slideText');
   const item = useAnimation('slideItem');
   const value = useAnimation('slideValue');
   const year = useAnimation('introYear');
-  const name = authenticatedUser?.name || authenticatedUser?.username;
+  // A shared review names its owner (first name only), never the visitor.
+  const name = titles.isPublic ? titles.ownerName : (authenticatedUser?.name || authenticatedUser?.username);
+  let greeting;
+  if (titles.isPublic) {
+    greeting = name
+      ? intl.formatMessage(messages.publicIntroGreeting, { name })
+      : intl.formatMessage(messages.publicIntroGreetingAnonymous);
+  } else {
+    greeting = name
+      ? intl.formatMessage(messages.introGreeting, { name })
+      : intl.formatMessage(messages.introGreetingAnonymous);
+  }
   const yearFrom = review.year + (Number.isFinite(year.options.from) ? year.options.from : 0);
 
   return (
@@ -38,19 +51,15 @@ export const IntroContent = ({ review, empty = false }) => {
       </m.div>
       <div className="yir-slide__text">
         <h1 className="yir-intro__title">
-          <span className="sr-only">{intl.formatMessage(messages.pageTitle, { year: review.year })}</span>
+          <span className="sr-only">{titles.page(review.year)}</span>
           <m.span className="yir-intro__kicker" aria-hidden="true" {...withParent(item)}>
-            {intl.formatMessage(messages.introKicker)}
+            {titles.kicker()}
           </m.span>
           <m.span className="yir-intro__year" aria-hidden="true" {...withParent(value)}>
             <CountUp value={review.year} from={yearFrom} animation="introYear" />
           </m.span>
         </h1>
-        <m.p className="yir-intro__greeting" {...withParent(item)}>
-          {name
-            ? intl.formatMessage(messages.introGreeting, { name })
-            : intl.formatMessage(messages.introGreetingAnonymous)}
-        </m.p>
+        <m.p className="yir-intro__greeting" {...withParent(item)}>{greeting}</m.p>
         <m.p className={empty ? 'yir-intro__empty' : 'yir-intro__hint'} {...withParent(item)}>
           {empty
             ? intl.formatMessage(messages.empty, { year: review.year })

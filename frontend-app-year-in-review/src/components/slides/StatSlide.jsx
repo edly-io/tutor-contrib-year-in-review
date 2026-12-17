@@ -34,14 +34,11 @@ export const StatContent = ({ stat, index, total }) => {
   const item = useAnimation('slideItem');
   const Card = getCardComponent(stat);
   return (
-    <m.div className="yir-slide__body" {...onMount(text)}>
+    <m.div className="yir-slide__body yir-slide__body--counted" {...onMount(text)}>
       <div className="yir-slide__text">
         <m.p className="yir-slide__kicker" {...withParent(item)}>
           <Icon src={getStatIcon(stat)} className="yir-slide__kicker-icon" />
           <span>{audienceTitle(intl, stat.audience)}</span>
-          <span className="yir-slide__count">
-            {intl.formatMessage(messages.statPosition, { index: index + 1, total })}
-          </span>
         </m.p>
         <TextReveal as="h2" className="yir-slide__title" text={stat.title || ''} />
         {stat.description && (
@@ -49,6 +46,10 @@ export const StatContent = ({ stat, index, total }) => {
         )}
         <Card stat={stat} />
       </div>
+      {/* Position in the story, always in the bottom inline-end corner of the slide. */}
+      <m.span className="yir-slide__count" {...withParent(item)}>
+        {intl.formatMessage(messages.statPosition, { index: index + 1, total })}
+      </m.span>
     </m.div>
   );
 };

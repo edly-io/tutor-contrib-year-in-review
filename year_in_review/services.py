@@ -18,7 +18,7 @@ from .conf import Config, build_config, get_config, get_service, get_settings_va
 from .models import UserYearReview
 from .registry import get_stats
 from .stats.base import BaseStat, StatContext
-from .window import WindowConfigError, current_period
+from .window import ReviewPeriod, WindowConfigError, current_period
 
 log = logging.getLogger(__name__)
 
@@ -131,7 +131,8 @@ def bulk_save_results(year: int, service: str, results_by_user: dict[int, dict[s
     """
     Upsert the complete `results` of many users' (year, service) rows in one statement.
 
-    Callers pass the merged results (stored entries + new ones): the rows are replaced.
+    Callers pass the merged results (stored entries + new ones): the rows are replaced. Only
+    `results` and `updated_at` are written to existing rows: their `share_id` and `is_shared` stay.
     """
     if not results_by_user:
         return
@@ -208,6 +209,15 @@ def request_remote_compute(user, year: int, service: str, stat_ids: list[str], c
     )
 
 
+def review_period(config: Config, now: datetime, tz: ZoneInfo) -> ReviewPeriod | None:
+    """The review period shown at `now` in `tz`, or None outside the window (or with an invalid one)."""
+    try:
+        return current_period(now.astimezone(tz).date(), config.window_start, config.window_end)
+    except WindowConfigError:
+        log.exception("year_in_review: invalid WINDOW_START/WINDOW_END")
+        return None
+
+
 def build_review(user, site=None, now: datetime | None = None) -> dict:
     """The review payload served to the MFE for `user` on `site` at `now`."""
     config = get_config(site)
@@ -216,11 +226,7 @@ def build_review(user, site=None, now: datetime | None = None) -> dict:
 
     now = now or timezone.now()
     tz = user_timezone(user)
-    try:
-        period = current_period(now.astimezone(tz).date(), config.window_start, config.window_end)
-    except WindowConfigError:
-        log.exception("year_in_review: invalid WINDOW_START/WINDOW_END")
-        return {"enabled": True, "available": False}
+    period = review_period(config, now, tz)
     if period is None:
         return {"enabled": True, "available": False}
 

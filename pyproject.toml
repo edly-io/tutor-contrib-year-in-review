@@ -25,7 +25,9 @@ tutor = [
 dev = [
     "django>=4.2,<6",
     "celery",
+    "djangorestframework",
     "edx-django-utils",
+    "edx-drf-extensions",
     "pytest",
     "pytest-django",
     "ruff",

@@ -57,10 +57,16 @@ hooks.Filters.CONFIG_DEFAULTS.add_items(
         ("YEAR_IN_REVIEW_RECOMPUTE_DELAY", 300),
         # Celery queue of the CMS workers, for author stats requested from the LMS.
         ("YEAR_IN_REVIEW_CMS_QUEUE", "edx.cms.core.default"),
+        # Whether users may share their review on a public page (SiteConfiguration "SHARING_ENABLED"
+        # overrides it per site).
+        ("YEAR_IN_REVIEW_SHARING_ENABLED", True),
         # Look of the MFE on top of the brand package; SiteConfiguration "YEAR_IN_REVIEW": {"THEME": ...}
         # overrides it key by key. Keys: primary, accent, background, text (CSS colors), logo_url,
-        # hero_image_url, animations ("full" | "reduced" | "off"), music
-        # ({"mode": "random" | "first" | "off", "tracks": [https or root-relative URLs]}).
+        # hero_image_url, animations ("full" | "reduced" | "off"), music ({"mode": "on" | "random" |
+        # "off", "default": "<track id>", "tracks": [https or root-relative URLs, or {"id", "title",
+        # "url"}]}). `music.default` is the platform-wide default track (built-in ids: warm-pages,
+        # sunny-desk, open-notebook, garden-path, bright-margins, small-wins, tea-break,
+        # next-chapter, kind-words, easy-steps, golden-hour); a site's THEME.music replaces it.
         ("YEAR_IN_REVIEW_THEME", {}),
         # Port of the year-in-review MFE dev server (`tutor dev`).
         ("YEAR_IN_REVIEW_MFE_DEV_PORT", DEFAULT_MFE_DEV_PORT),

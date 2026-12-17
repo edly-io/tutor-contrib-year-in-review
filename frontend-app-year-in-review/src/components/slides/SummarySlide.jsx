@@ -1,9 +1,10 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { m } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import { Button } from '@openedx/paragon';
-import { Replay } from '@openedx/paragon/icons';
+import { ArrowForward, Replay } from '@openedx/paragon/icons';
 
 import messages from '../../messages';
 import {
@@ -14,6 +15,7 @@ import { SummarySlot } from '../../plugin-slots';
 import { lightSlideTone } from '../../data/theme';
 import SlideFrame from '../../story/SlideFrame';
 import Logo from '../Logo';
+import { useReviewTitles } from '../ReviewContext';
 import formatUnit from '../cards/units';
 
 const summaryShape = PropTypes.shape({
@@ -53,12 +55,15 @@ SummaryValue.propTypes = { summary: summaryShape.isRequired };
 
 /**
  * Summary content: logo, the year, one tile per stat `summary` (built-in and custom stats alike,
- * shown generically: value, unit, label) and a button to watch the story again.
+ * shown generically: value, unit, label) and a button to watch the story again. On a shared
+ * review, a link to the visitor's own review instead of the thanks (sharing is in the story's
+ * toolbar, see `ShareModal`).
  */
 export const SummaryContent = ({
   review, summaries, replay = undefined, tone = 'light',
 }) => {
   const intl = useIntl();
+  const titles = useReviewTitles();
   const text = useAnimation('slideText');
   const item = useAnimation('slideItem');
   const list = useAnimation('summaryList');
@@ -70,7 +75,7 @@ export const SummaryContent = ({
       </m.div>
       <div className="yir-summary__head">
         <m.p className="yir-summary__year" aria-hidden="true" {...withParent(item)}>{review.year}</m.p>
-        <TextReveal as="h2" className="yir-slide__title" text={intl.formatMessage(messages.summaryTitle, { year: review.year })} />
+        <TextReveal as="h2" className="yir-slide__title" text={titles.summary(review.year)} />
       </div>
       {summaries.length > 0 && (
         <m.ul className="yir-summary__list" {...onMount(list)}>
@@ -83,11 +88,26 @@ export const SummaryContent = ({
         </m.ul>
       )}
       <m.div className="yir-summary__footer" {...withParent(item)}>
-        <p className="yir-summary__thanks">{intl.formatMessage(messages.summaryThanks, { year: review.year })}</p>
+        {titles.isPublic ? (
+          <div className="yir-summary__cta">
+            <p className="yir-summary__thanks">{intl.formatMessage(messages.publicCtaLead, { year: review.year })}</p>
+            <Button
+              as={Link}
+              to="/"
+              data-yir-control
+              variant={tone === 'light' ? 'primary' : 'inverse-primary'}
+              iconAfter={ArrowForward}
+            >
+              {intl.formatMessage(messages.publicCta)}
+            </Button>
+          </div>
+        ) : (
+          <p className="yir-summary__thanks">{intl.formatMessage(messages.summaryThanks, { year: review.year })}</p>
+        )}
         {replay && (
           <Button
             data-yir-control
-            variant={tone === 'light' ? 'primary' : 'inverse-primary'}
+            variant={titles.isPublic ? `${tone === 'light' ? '' : 'inverse-'}outline-primary` : `${tone === 'light' ? '' : 'inverse-'}primary`}
             iconBefore={Replay}
             onClick={replay}
           >

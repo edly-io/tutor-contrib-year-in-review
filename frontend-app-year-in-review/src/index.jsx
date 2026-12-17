@@ -9,7 +9,7 @@ import { messages as footerMessages } from '@edx/frontend-component-footer';
 
 import appMessages from './i18n';
 import defaultToInstalledParagonTheme from './data/paragonTheme';
-import YearInReviewPage from './components/YearInReviewPage';
+import App from './App';
 import './index.scss';
 
 const root = createRoot(document.getElementById('root'));
@@ -18,7 +18,7 @@ subscribe(APP_READY, () => {
   root.render(
     <StrictMode>
       <AppProvider>
-        <YearInReviewPage />
+        <App />
       </AppProvider>
     </StrictMode>,
   );
@@ -31,7 +31,9 @@ subscribe(APP_INIT_ERROR, (error) => {
 async function start() {
   const options = {
     messages: [appMessages, headerMessages, footerMessages],
-    requireAuthenticatedUser: true,
+    // The public route (a shared review) works without a login; the user's own review asks for
+    // one through its AuthenticatedPageRoute (see App.jsx).
+    requireAuthenticatedUser: false,
     handlers: { config: defaultToInstalledParagonTheme },
   };
   // Development only: `?fixture=1` renders the page with sample data, without an LMS or a login

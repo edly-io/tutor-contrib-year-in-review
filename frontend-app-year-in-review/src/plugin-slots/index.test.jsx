@@ -6,7 +6,8 @@ import { IntlProvider } from '@edx/frontend-platform/i18n';
 import { PLUGIN_OPERATIONS } from '@openedx/frontend-plugin-framework';
 
 import {
-  AnimationSlot, FooterSlot, HeaderSlot, HeroSlot, SLOT_IDS, StartSlot, StatCardSlot, SummarySlot,
+  AnimationSlot, FooterSlot, HeaderSlot, HeroSlot, MusicPickerSlot, SLOT_IDS, ShareSlot, StartSlot, StatCardSlot,
+  SummarySlot,
 } from '.';
 import { useAnimation } from '../animations';
 
@@ -169,6 +170,53 @@ describe('slide content slots', () => {
     expect(screen.queryByText('gate')).toBeNull();
     screen.getByRole('button', { name: 'Start 2026' }).click();
     expect(start).toHaveBeenCalled();
+  });
+
+  it('give a share plugin the review, the summaries, the share state and close', () => {
+    const enable = jest.fn();
+    const close = jest.fn();
+    expect(SLOT_IDS.share).toBe('org.openedx.frontend.year_in_review.share.v1');
+    // eslint-disable-next-line react/prop-types
+    insert(SLOT_IDS.share, ({ review: r, summaries, share }) => (
+      <button type="button" onClick={() => share.enable()}>
+        {`${r.year} ${summaries.length} ${share.shareUrl}`}
+      </button>
+    ));
+    renderIntl(
+      <ShareSlot
+        review={review}
+        summaries={[{ id: 'a', label: 'A' }]}
+        share={{
+          available: true, enabled: true, shareUrl: 'https://x.test/s/', status: 'idle', enable,
+        }}
+        close={close}
+      >
+        <p>default content</p>
+      </ShareSlot>,
+    );
+    expect(screen.queryByText('default content')).toBeNull();
+    screen.getByRole('button', { name: '2026 1 https://x.test/s/' }).click();
+    expect(enable).toHaveBeenCalled();
+  });
+
+  it('give a music picker plugin the tracks, the current one, select and close', () => {
+    const select = jest.fn();
+    const close = jest.fn();
+    const tracks = [{ id: 'warm-pages', title: 'Warm Pages' }, { id: 'tea-break', title: 'Tea Break' }];
+    expect(SLOT_IDS.musicPicker).toBe('org.openedx.frontend.year_in_review.music_picker.v1');
+    const { unmount } = renderIntl(
+      <MusicPickerSlot tracks={tracks} current="warm-pages" select={select} close={close}><p>picker</p></MusicPickerSlot>,
+    );
+    expect(screen.getByText('picker')).toBeInTheDocument();
+    unmount();
+    // eslint-disable-next-line react/prop-types
+    insert(SLOT_IDS.musicPicker, ({ tracks: list, current, select: play }) => (
+      <button type="button" onClick={() => play(list[1].id)}>{`${current} of ${list.length}`}</button>
+    ));
+    renderIntl(<MusicPickerSlot tracks={tracks} current="warm-pages" select={select} close={close}><p>picker</p></MusicPickerSlot>);
+    expect(screen.queryByText('picker')).toBeNull();
+    screen.getByRole('button', { name: 'warm-pages of 2' }).click();
+    expect(select).toHaveBeenCalledWith('tea-break');
   });
 
   it('give an intro plugin the review, the stats and the headline', () => {

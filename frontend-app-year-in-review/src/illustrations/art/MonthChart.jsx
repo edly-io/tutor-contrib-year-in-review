@@ -19,7 +19,7 @@ const MonthChart = () => (
       <rect key={h} className={i === 7 ? 'b' : 'a'} x={102 + i * 26} y={252 - h} width="16" height={h} rx="4" />
     ))}
     <path className="ky n" strokeWidth="5" d="M110 214l52-30 26 14 54-48 44-26" />
-    <path className="y" d="M296 116l-2 24-20-14z" />
+    <path className="y" d="M298 117l-10.4 17.7-10.2-17.2z" />
     {/* Month tab */}
     <rect className="b2" x="52" y="58" width="64" height="58" rx="10" />
     <rect className="p" x="52" y="78" width="64" height="38" rx="6" />

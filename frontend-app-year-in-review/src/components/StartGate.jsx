@@ -12,6 +12,7 @@ import {
 import { introBackground } from '../illustrations';
 import SlideFrame from '../story/SlideFrame';
 import Logo from './Logo';
+import { useReviewTitles } from './ReviewContext';
 
 const MAX_RINGS = 4;
 const MAX_SPARKLES = 8;
@@ -107,7 +108,8 @@ const StartGate = ({ review, start }) => {
   const present = useIsPresent();
   const gate = useAnimation('startGate');
   const item = useAnimation('slideItem');
-  const title = intl.formatMessage(messages.pageTitle, { year: review.year });
+  const titles = useReviewTitles();
+  const title = titles.page(review.year);
   // An empty message (e.g. a translation or override left blank) shows no line at all.
   const hint = intl.formatMessage(messages.startHint).trim();
 
@@ -126,7 +128,7 @@ const StartGate = ({ review, start }) => {
             <Logo theme={review.theme} plate className="yir-logo--hero" />
           </m.div>
           <StartButton
-            label={intl.formatMessage(messages.startButton, { year: review.year })}
+            label={titles.start(review.year)}
             describedBy={hint ? hintId : undefined}
             onStart={start}
           />

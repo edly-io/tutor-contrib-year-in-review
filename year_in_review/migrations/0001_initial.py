@@ -21,6 +21,8 @@ class Migration(migrations.Migration):
                 ("service", models.CharField(max_length=8)),
                 ("results", models.JSONField(default=dict)),
                 ("updated_at", models.DateTimeField()),
+                ("share_id", models.UUIDField(blank=True, default=None, editable=False, null=True, unique=True)),
+                ("is_shared", models.BooleanField(default=False)),
                 (
                     "user",
                     models.ForeignKey(

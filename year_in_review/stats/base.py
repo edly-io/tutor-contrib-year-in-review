@@ -29,6 +29,7 @@ Rules for subclasses:
   final summary card (custom stats included).
 - `recompute_on` lists the signals after which a user's stored result is stale; the plugin then
   recomputes it (debounced, see `year_in_review.recompute`). `users_from_signal()` says whose.
+- `public = False` keeps a stat off the public page of a shared review (see `year_in_review.sharing`).
 - Intermediate base classes set `abstract = True` in their own body (it is not inherited).
 """
 
@@ -105,6 +106,8 @@ class BaseStat(abc.ABC):
     # (signal path, sender) tuple, where sender is "app_label.ModelName" or a class. Django model
     # signals (post_save...) need a sender. See `users_from_signal()` and `year_in_review.recompute`.
     recompute_on: tuple = ()
+    # Shown on the public page of a review its user shared. False: only the user sees this stat.
+    public: bool = True
 
     @classmethod
     def is_abstract(cls) -> bool:

@@ -10,14 +10,21 @@ import Header from '@edx/frontend-component-header';
 import { FooterSlot as OpenedxFooterSlot } from '@edx/frontend-component-footer';
 
 import { AnimationProvider, DEFAULT_ANIMATIONS } from '../animations';
+import { MUSIC_PICKER_SLOT_ID } from './MusicPickerSlot';
+import { SHARE_SLOT_ID } from './ShareSlot';
+
+export { default as MusicPickerSlot } from './MusicPickerSlot';
+export { default as ShareSlot } from './ShareSlot';
 
 export const SLOT_IDS = {
   animations: 'org.openedx.frontend.year_in_review.animations.v1',
   header: 'org.openedx.frontend.year_in_review.header.v1',
   start: 'org.openedx.frontend.year_in_review.start.v1',
+  musicPicker: MUSIC_PICKER_SLOT_ID,
   hero: 'org.openedx.frontend.year_in_review.hero.v1',
   statCard: 'org.openedx.frontend.year_in_review.stat_card.v1',
   summary: 'org.openedx.frontend.year_in_review.summary.v1',
+  share: SHARE_SLOT_ID,
   footer: 'org.openedx.frontend.year_in_review.footer.v1',
 };
 

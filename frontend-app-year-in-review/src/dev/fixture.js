@@ -9,11 +9,20 @@
  *   image=broken      a stat whose background_image fails (falls back to its illustration)
  *   image=1           a stat with a background_image (SAMPLE_IMAGE_URL)
  *   dir=rtl           right-to-left page  user=anonymous   no user name
+ *   shared=1          the review is already shared (the share dialog shows the buttons at once)
+ *   share=off         sharing is not available (no share button)
+ *   share=hold        making the link never ends (the dialog's loader stays, e.g. for screenshots)
+ *   share=fail        making the link fails (the dialog's error and Retry)
+ *   user=none         nobody signed in (e.g. the public route /shared/<id>)
+ *   owner=none        a shared review whose owner has no first name
+ *   fixture=unshared  (public route) the review is not shared: "not available"
+ *
+ * The public route `/shared/<any id>?fixture=1` shows the sample review as someone's shared one.
  */
 import { mergeConfig } from '@edx/frontend-platform';
 import { setAuthenticatedUser } from '@edx/frontend-platform/auth';
 
-import { overrideReviewSource } from '../data/api';
+import { overrideApi } from '../data/api';
 
 const YEAR = 2026;
 
@@ -26,6 +35,9 @@ const wordmark = (color) => `data:image/svg+xml,${encodeURIComponent(
 // fails and the slide falls back to its illustration, unless the test harness serves this URL
 // (the screenshot script does, with a sample picture).
 export const SAMPLE_IMAGE_URL = 'https://images.fixture.invalid/sample-photo.svg';
+
+// The public page of the sample review (the LMS page that social networks read).
+export const SAMPLE_SHARE_URL = 'https://lms.fixture.invalid/year-in-review/shared/5f0c1c9e-8d1e-4c1b-9a43-6e2f4b7d9a10/';
 
 /** Small deterministic pseudo-random numbers. */
 function random(seed) {
@@ -131,7 +143,42 @@ export function fixtureReview(params = new URLSearchParams()) {
     pending,
     theme,
     stats,
+    share: params.get('shared') === '1'
+      ? { available: params.get('share') !== 'off', enabled: true, share_url: SAMPLE_SHARE_URL }
+      : { available: params.get('share') !== 'off', enabled: false, share_url: null },
   };
+}
+
+/** The sample review as the public API serves it to anyone: stored stats, the owner's first name. */
+export function fixtureSharedReview(params = new URLSearchParams()) {
+  if (params.get('fixture') === 'unshared') { return { available: false, public: true }; }
+  const {
+    window: _window, share: _share, pending: _pending, ...review
+  } = fixtureReview(params);
+  return {
+    ...review,
+    public: true,
+    pending: [],
+    owner: { first_name: params.get('owner') === 'none' ? null : 'Alex' },
+  };
+}
+
+// How long the fixture takes to make the share link, so that the dialog's loader shows.
+export const FIXTURE_SHARE_DELAY = 900; // ms
+
+/** The fixture's `POST me/share/enable/`, as changed by the `share` parameter. */
+export function fixtureEnableSharing(params = new URLSearchParams()) {
+  const mode = params.get('share');
+  if (mode === 'hold') { return new Promise(() => {}); }
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (mode === 'fail') {
+        reject(new Error('fixture: share=fail'));
+      } else {
+        resolve({ enabled: true, share_url: SAMPLE_SHARE_URL });
+      }
+    }, FIXTURE_SHARE_DELAY);
+  });
 }
 
 /** Changes `initialize()` options for fixture mode: sample config and user, no login, sample review. */
@@ -159,6 +206,10 @@ export function applyFixture(options) {
         });
       },
       auth: async () => {
+        if (params.get('user') === 'none') {
+          setAuthenticatedUser(null);
+          return;
+        }
         setAuthenticatedUser(params.get('user') === 'anonymous'
           ? {
             userId: 3, username: '', name: '', administrator: false, roles: [],
@@ -169,7 +220,11 @@ export function applyFixture(options) {
       },
     },
   });
-  overrideReviewSource(async () => fixtureReview(params));
+  overrideApi({
+    review: async () => fixtureReview(params),
+    sharedReview: async () => fixtureSharedReview(params),
+    enableSharing: () => fixtureEnableSharing(params),
+  });
   if (params.get('dir') === 'rtl') {
     // After i18n, which sets `dir` from the locale, and before the app renders.
     const { ready } = options.handlers;

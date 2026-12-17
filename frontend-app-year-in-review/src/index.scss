@@ -137,6 +137,10 @@
 // ------------------------------------------------------------------------------------------- Story
 
 .yir-story {
+  // Width of the toolbar (`--yir-toolbar-buttons` is set by the story): the logos at the top of
+  // the slides stay clear of it.
+  --yir-toolbar: calc(var(--yir-toolbar-buttons, 1) * 2.5rem + (var(--yir-toolbar-buttons, 1) - 1) * .5rem);
+
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -472,11 +476,28 @@
     height: 1.35em;
   }
 
+  // Slide position ("5/12"): pinned to the bottom inline-end corner on every layout (portrait,
+  // landscape, embedded), inside the body's bottom padding so it never covers the content.
   &__count {
-    margin-inline-start: auto;
+    position: absolute;
+    z-index: 2;
+    inset-block-end: calc(var(--yir-pad) * .45);
+    inset-inline-end: var(--yir-pad);
+    padding: .125rem .5rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--yir-ink) 55%, transparent);
+    color: var(--yir-white);
+    font-size: clamp(.6875rem, 2.8cqi, .8125rem);
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
     letter-spacing: .04em;
-    opacity: .8;
+    line-height: 1.4;
+    opacity: .85;
+    pointer-events: none;
+  }
+
+  &__body--counted {
+    padding-block-end: calc(var(--yir-pad) + 1.5rem);
   }
 
   &__title {
@@ -648,7 +669,8 @@
     display: block;
     width: auto;
     height: auto;
-    max-width: min(10rem, 42cqi);
+    // Clear of the story toolbar (`--yir-toolbar`, none outside the story).
+    max-width: min(10rem, 42cqi, 100cqi - var(--yir-pad, 1rem) - var(--yir-toolbar, 0rem) - 2.5rem);
     max-height: clamp(1.5rem, 7cqi, 2.25rem);
   }
 
@@ -672,7 +694,7 @@
     border-radius: .875rem;
 
     .yir-logo__image {
-      max-width: min(13rem, 54cqi);
+      max-width: min(13rem, 54cqi, 100cqi - var(--yir-pad, 1rem) - var(--yir-toolbar, 0rem) - 3.5rem);
       max-height: clamp(1.75rem, 8.5cqi, 2.75rem);
     }
   }
@@ -691,10 +713,10 @@
   }
 }
 
-// The intro's top row is taller (the logo plate): it stays clear of the pause button.
+// The intro's top row is taller (the logo plate): it stays clear of the toolbar.
 .yir-slide--intro .yir-slide__top {
   inset-block-start: calc(1rem + 4px);
-  max-width: calc(100% - 2 * var(--yir-pad) - 3rem);
+  max-width: calc(100% - var(--yir-pad) - var(--yir-toolbar, 2.5rem) - 1.25rem);
 }
 
 // ------------------------------------------------------------------------------------------ Intro
@@ -741,6 +763,168 @@
   &__empty {
     font-weight: 600;
     opacity: 1;
+  }
+}
+
+// ------------------------------------------------------------------------------------ Music picker
+
+// Opened by the music-note button of the story toolbar (src/story/MusicPicker.jsx): a small panel
+// under the toolbar, at the end side; a bottom sheet on narrow stages. Motion: `musicPicker`,
+// `musicOption` (src/animations).
+.yir-music {
+  position: absolute;
+  inset-block-start: 3.9rem;
+  inset-inline-end: .75rem;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: min(18rem, calc(100% - 1.5rem));
+  max-height: calc(100% - 4.65rem);
+  padding: .75rem .5rem .5rem;
+  border: 1px solid color-mix(in srgb, var(--yir-white) 14%, transparent);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--yir-ink) 94%, transparent);
+  box-shadow: 0 1rem 2.5rem -.5rem color-mix(in srgb, var(--yir-black) 55%, transparent);
+  color: var(--yir-white);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transform-origin: top right;
+  user-select: none;
+
+  [dir="rtl"] & { transform-origin: top left; }
+
+  @container yir-stage (max-width: 30rem) {
+    inset-block: auto 0;
+    inset-inline: 0;
+    width: 100%;
+    max-height: min(70%, 100% - 4.65rem);
+    padding-block-end: max(.75rem, env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 1.25rem 1.25rem 0 0;
+    transform-origin: bottom center;
+
+    [dir="rtl"] & { transform-origin: bottom center; }
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding-inline: .5rem .125rem;
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: .375rem;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  &__title-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--yir-highlight);
+  }
+
+  &__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+
+    &:hover { background: color-mix(in srgb, var(--yir-white) 12%, transparent); }
+
+    &:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 1px;
+    }
+  }
+
+  &__now {
+    min-height: 1.25em;
+    margin: .125rem 0 .5rem;
+    padding-inline: .5rem;
+    overflow: hidden;
+    font-size: .8125rem;
+    opacity: .78;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__list {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: .125rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: .625rem;
+    list-style: none;
+
+    &:focus { outline: none; }
+
+    &:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--yir-white) 35%, transparent); }
+  }
+
+  &__option {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    min-height: 2.5rem;
+    padding: .375rem .5rem;
+    border-radius: .5rem;
+    cursor: pointer;
+
+    &:hover { background: color-mix(in srgb, var(--yir-white) 10%, transparent); }
+
+    &[aria-selected="true"] {
+      background: color-mix(in srgb, var(--yir-accent) 30%, transparent);
+      font-weight: 600;
+    }
+  }
+
+  // The keyboard's active option, while the list has the keyboard focus.
+  &__list:focus-visible &__option[data-active="true"] {
+    outline: 2px solid var(--yir-white);
+    outline-offset: -2px;
+  }
+
+  &__radio {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid color-mix(in srgb, var(--yir-white) 70%, transparent);
+    border-radius: 50%;
+  }
+
+  &__option[aria-selected="true"] &__radio {
+    border-color: var(--yir-highlight);
+    background: radial-gradient(circle, var(--yir-highlight) 0 40%, transparent 45%);
+  }
+
+  &__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__playing {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--yir-highlight);
   }
 }
 
@@ -1470,4 +1654,267 @@
 // Hover and focus feedback only fades (and not at all without motion).
 @media (prefers-reduced-motion: no-preference) {
   .year-in-review:not([data-animations="off"]) .yir-story__hint { transition: opacity .2s ease-out; }
+}
+
+// ---------------------------------------------------------------------------------- Sharing
+// On a shared review, the link to one's own review (summary); the owner's share dialog (story).
+.yir-summary__cta {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: .5rem;
+  align-items: flex-start;
+
+  .yir-summary__thanks { flex: 0 0 auto; }
+}
+
+// The share dialog (src/components/ShareModal.jsx), opened by the share button of the story
+// toolbar: a card in the middle of the stage over a dimmed backdrop; a bottom sheet on narrow
+// stages. Motion: `shareModal`, `shareLink` (src/animations).
+.yir-share-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+
+  @container yir-stage (max-width: 30rem) {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  &__backdrop {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--yir-black) 55%, transparent);
+  }
+
+  &__dialog {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    width: min(22rem, 100%);
+    max-height: 100%;
+    padding: .875rem 1rem 1.125rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid color-mix(in srgb, var(--yir-white) 14%, transparent);
+    border-radius: 1.25rem;
+    background: var(--yir-ink);
+    box-shadow: 0 1.25rem 3rem -.75rem color-mix(in srgb, var(--yir-black) 60%, transparent);
+    color: var(--yir-white);
+    user-select: text;
+    -webkit-user-select: text;
+
+    &:focus { outline: none; }
+
+    &:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--yir-white) 45%, transparent); }
+
+    @container yir-stage (max-width: 30rem) {
+      width: 100%;
+      max-height: min(80%, 100% - 3rem);
+      padding-block-end: max(1.125rem, env(safe-area-inset-bottom));
+      border-width: 1px 0 0;
+      border-radius: 1.25rem 1.25rem 0 0;
+    }
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 0;
+    color: inherit;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  &__title-icon {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--yir-highlight);
+  }
+
+  &__close {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-inline-end: -.375rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+
+    &:hover { background: color-mix(in srgb, var(--yir-white) 12%, transparent); }
+
+    &:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 1px;
+    }
+  }
+}
+
+// The dialog's content (default content of the share slot).
+.yir-share {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  min-height: 8.5rem; // the loader, the error and the buttons take about the same room
+
+  &[data-state="loading"],
+  &[data-state="error"] {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  &__help {
+    margin: 0;
+    font-size: .875rem;
+    line-height: 1.4;
+    opacity: .82;
+  }
+
+  &__links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+    gap: .5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item { display: flex; }
+
+  &__button {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: .4375rem;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: .75rem .375rem .625rem;
+    border: 0;
+    border-radius: .875rem;
+    background: color-mix(in srgb, var(--yir-white) 8%, transparent);
+    color: inherit;
+    font: inherit;
+    font-size: .8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover {
+      background: color-mix(in srgb, var(--yir-white) 15%, transparent);
+      color: inherit;
+      text-decoration: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--yir-white);
+      outline-offset: 2px;
+    }
+  }
+
+  &__badge {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--yir-white) 20%, transparent);
+    color: var(--yir-white);
+  }
+
+  &__button--facebook &__badge { background: #1877F2; }
+
+  &__button--x &__badge {
+    background: #000;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--yir-white) 30%, transparent);
+  }
+
+  &__button--copy &__badge {
+    background: var(--yir-highlight);
+    color: var(--yir-ink);
+  }
+
+  &__icon {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+
+  &__spinner {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 3px solid color-mix(in srgb, var(--yir-white) 22%, transparent);
+    border-block-start-color: var(--yir-highlight);
+    border-radius: 50%;
+    animation: yir-share-spin .8s linear infinite;
+  }
+
+  &__status {
+    margin: 0;
+    font-size: .875rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+
+    &:empty { display: none; }
+
+    &--error { color: color-mix(in srgb, #FF8A80 80%, var(--yir-white)); }
+  }
+
+  &__retry {
+    min-height: 2.5rem;
+    padding: .5rem 1.25rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--yir-highlight);
+    color: var(--yir-ink);
+    font: inherit;
+    font-size: .9375rem;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover { filter: brightness(1.06); }
+
+    &:focus-visible {
+      outline: 2px solid var(--yir-white);
+      outline-offset: 2px;
+    }
+  }
+}
+
+@keyframes yir-share-spin { to { transform: rotate(1turn); } }
+
+@keyframes yir-share-fade { from { opacity: 0; } }
+
+// The spinner still turns with less motion (it says that something is happening), slowly.
+@media (prefers-reduced-motion: reduce) {
+  .yir-share__spinner { animation-duration: 2s; }
+}
+
+.year-in-review[data-animations="reduced"] .yir-share__spinner,
+.year-in-review[data-animations="off"] .yir-share__spinner { animation-duration: 2s; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .year-in-review[data-animations="full"] .yir-share-modal__backdrop { animation: yir-share-fade .2s ease-out; }
 }

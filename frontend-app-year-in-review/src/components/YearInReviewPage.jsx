@@ -6,6 +6,7 @@ import { Alert, Spinner } from '@openedx/paragon';
 
 import messages from '../messages';
 import useYearInReview from '../data/useYearInReview';
+import useShare from '../data/useShare';
 import { isEmbedded } from '../data/embed';
 import { buildSlides, collectSummaries } from '../data/slides';
 import { lightSlideTone, themeAnimations, themeToCssVars } from '../data/theme';
@@ -18,10 +19,11 @@ import {
 } from '../plugin-slots';
 import Story from '../story/Story';
 import {
-  pickTrack, readSoundPreference, soundStartsOn, useMusicElement,
+  readSoundPreference, soundStartsOn, useMusicChoice, useMusicElement,
 } from '../music';
 import { useAutoplayGate } from '../music/autoplay';
 import { isStatEmpty } from './cards/registry';
+import { ReviewContext, useReviewTitles } from './ReviewContext';
 import StartGate from './StartGate';
 import IntroSlide from './slides/IntroSlide';
 import StatSlide from './slides/StatSlide';
@@ -61,16 +63,19 @@ PendingNotice.propTypes = { polling: PropTypes.bool.isRequired };
  * screen asks the user to press play, and the story starts (from its first slide) with that press.
  */
 const Review = ({ review, polling = false }) => {
-  const intl = useIntl();
+  const titles = useReviewTitles();
+  // The user's own review only: whether it is shared, and sharing it (the toolbar's share button).
+  const share = useShare(titles.isPublic ? null : review.share);
   const level = useAnimationLevel();
   const stats = useMemo(() => visibleStats(review.stats), [review.stats]);
   const summaryTone = lightSlideTone(review.theme);
   const slides = useMemo(() => buildSlides(stats, { summaryTone }), [stats, summaryTone]);
   const summaries = useMemo(() => collectSummaries(stats), [stats]);
   const empty = stats.length === 0 && !polling;
-  // Picked once per visit: a poll (new review object) must not switch tracks.
-  const musicSetting = JSON.stringify(review.theme?.music ?? null);
-  const music = useMemo(() => pickTrack(JSON.parse(musicSetting)), [musicSetting]);
+  // The track: the user's pick, else the theme's (resolved once per visit: a poll, a new review
+  // object, does not switch tracks); the picker in the story switches it.
+  const musicChoice = useMusicChoice(review.theme?.music);
+  const music = musicChoice.track ? musicChoice.track.url : null;
   const [preference] = useState(readSoundPreference);
   const audio = useMusicElement(music);
   const gate = useAutoplayGate({ audio, needed: Boolean(music) && soundStartsOn(level === 'full', preference) });
@@ -81,11 +86,12 @@ const Review = ({ review, polling = false }) => {
     if (main) { main.focus({ preventScroll: true }); }
   };
 
+  const { page: pageTitle, summary: summaryTitle } = titles;
   const slideTitle = useCallback((slide) => {
-    if (slide.kind === 'intro') { return intl.formatMessage(messages.pageTitle, { year: review.year }); }
-    if (slide.kind === 'summary') { return intl.formatMessage(messages.summaryTitle, { year: review.year }); }
+    if (slide.kind === 'intro') { return pageTitle(review.year); }
+    if (slide.kind === 'summary') { return summaryTitle(review.year); }
     return slide.stat.title || slide.stat.id;
-  }, [intl, review.year]);
+  }, [pageTitle, summaryTitle, review.year]);
 
   const preload = useCallback((slide) => {
     if (!slide) { return; }
@@ -100,7 +106,15 @@ const Review = ({ review, polling = false }) => {
   const renderSlide = (slide, { replay, visit }) => {
     if (slide.kind === 'intro') { return <IntroSlide review={review} stats={stats} empty={empty} />; }
     if (slide.kind === 'summary') {
-      return <SummarySlide review={review} stats={stats} summaries={summaries} replay={replay} visit={visit} />;
+      return (
+        <SummarySlide
+          review={review}
+          stats={stats}
+          summaries={summaries}
+          replay={replay}
+          visit={visit}
+        />
+      );
     }
     return <StatSlide stat={slide.stat} index={slide.position} total={stats.length} />;
   };
@@ -116,11 +130,18 @@ const Review = ({ review, polling = false }) => {
           slides={slides}
           renderSlide={renderSlide}
           slideTitle={slideTitle}
+          label={titles.story()}
           onShow={preload}
           notice={<PendingNotice polling={polling} />}
           music={gate.silent ? null : music}
           audio={audio}
           startedByPress={gate.pressed}
+          tracks={musicChoice.tracks}
+          trackId={musicChoice.track ? musicChoice.track.id : undefined}
+          onSelectTrack={musicChoice.select}
+          share={share.available ? share : null}
+          review={review}
+          summaries={summaries}
         />
       )}
       <AnimatePresence>
@@ -140,6 +161,7 @@ Review.propTypes = {
     stats: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string })),
     // eslint-disable-next-line react/forbid-prop-types
     theme: PropTypes.object,
+    share: PropTypes.shape({ available: PropTypes.bool, enabled: PropTypes.bool, share_url: PropTypes.string }),
   }).isRequired,
   polling: PropTypes.bool,
 };
@@ -162,51 +184,74 @@ PageFrame.propTypes = {
   children: PropTypes.node.isRequired,
 };
 
+/** Loading, error and "not available" states, before there is a story to show. */
+const PageMessage = ({ status, isPublic }) => {
+  const intl = useIntl();
+  const titles = useReviewTitles();
+  // Until the intro (and its h1) is shown, the page still has a top-level heading.
+  const pageHeading = <h1 className="sr-only">{titles.kicker()}</h1>;
+  if (status === 'loading') {
+    return (
+      <div className="yir-stage yir-stage--loading">
+        {pageHeading}
+        <Spinner
+          animation="border"
+          variant="light"
+          screenReaderText={intl.formatMessage(isPublic ? messages.publicLoading : messages.loading)}
+        />
+      </div>
+    );
+  }
+  let message = isPublic ? messages.publicUnavailable : messages.unavailable;
+  if (status === 'error') { message = isPublic ? messages.publicError : messages.error; }
+  return (
+    <div className="yir-message">
+      {pageHeading}
+      <Alert variant={status === 'error' ? 'danger' : 'info'}>{intl.formatMessage(message)}</Alert>
+    </div>
+  );
+};
+PageMessage.propTypes = { status: PropTypes.string.isRequired, isPublic: PropTypes.bool.isRequired };
+
 /**
  * The page: on its own, the site header, the story stage (a portrait card on large screens, the
  * full width on phones) and the footer below; in an iframe, only the story, filling the frame.
+ *
+ * With `shareId` (public route `/shared/:shareId`, no login needed) it shows the review someone
+ * shared, read-only: their first name in the titles, no share button, and a link to the visitor's
+ * own review on the summary.
  */
-const YearInReviewPage = () => {
-  const intl = useIntl();
+const YearInReviewPage = ({ shareId = null }) => {
   const embedded = useMemo(() => isEmbedded(), []);
-  const { status, review, polling } = useYearInReview();
+  const { status, review, polling } = useYearInReview(shareId);
+  const isPublic = Boolean(shareId);
   const theme = review?.available ? review.theme : undefined;
   const style = useMemo(() => themeToCssVars(theme), [theme]);
+  const ownerName = (isPublic && review?.owner?.first_name) || null;
+  const context = useMemo(() => ({ isPublic, ownerName }), [isPublic, ownerName]);
 
-  // Until the intro (and its h1) is shown, the page still has a top-level heading.
-  const pageHeading = <h1 className="sr-only">{intl.formatMessage(messages.introKicker)}</h1>;
-  let content;
-  if (status === 'loading') {
-    content = (
-      <div className="yir-stage yir-stage--loading">
-        {pageHeading}
-        <Spinner animation="border" variant="light" screenReaderText={intl.formatMessage(messages.loading)} />
-      </div>
-    );
-  } else if (status === 'error' || !review.available) {
-    content = (
-      <div className="yir-message">
-        {pageHeading}
-        <Alert variant={status === 'error' ? 'danger' : 'info'}>
-          {intl.formatMessage(status === 'error' ? messages.error : messages.unavailable)}
-        </Alert>
-      </div>
-    );
-  } else {
-    content = <div className="yir-stage"><Review review={review} polling={polling} /></div>;
-  }
+  const content = status === 'loaded' && review.available
+    ? <div className="yir-stage"><Review review={review} polling={polling} /></div>
+    : <PageMessage status={status === 'loaded' ? 'unavailable' : status} isPublic={isPublic} />;
 
   return (
-    <AnimationSlot level={themeAnimations(theme)}>
-      <PageFrame embedded={embedded} style={style}>
-        <div className="yir-viewport">
-          <HeaderSlot review={review} embedded={embedded} />
-          <main id="main" className="yir-main" tabIndex={-1}>{content}</main>
-        </div>
-        <FooterSlot review={review} embedded={embedded} />
-      </PageFrame>
-    </AnimationSlot>
+    <ReviewContext.Provider value={context}>
+      <AnimationSlot level={themeAnimations(theme)}>
+        <PageFrame embedded={embedded} style={style}>
+          <div className="yir-viewport">
+            <HeaderSlot review={review} embedded={embedded} />
+            <main id="main" className="yir-main" tabIndex={-1}>{content}</main>
+          </div>
+          <FooterSlot review={review} embedded={embedded} />
+        </PageFrame>
+      </AnimationSlot>
+    </ReviewContext.Provider>
   );
+};
+
+YearInReviewPage.propTypes = {
+  /** Id of a shared review (public route); none for the signed-in user's own review. */
+  shareId: PropTypes.string,
 };
 
 export default YearInReviewPage;

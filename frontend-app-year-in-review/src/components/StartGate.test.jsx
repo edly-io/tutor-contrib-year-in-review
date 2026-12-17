@@ -8,7 +8,7 @@ import { IntlProvider } from '@edx/frontend-platform/i18n';
 import YearInReviewPage from './YearInReviewPage';
 import useYearInReview from '../data/useYearInReview';
 import DEFAULT_ANIMATIONS from '../animations/defaults';
-import { SOUND_STORAGE_KEY } from '../music';
+import { SOUND_STORAGE_KEY, TRACK_STORAGE_KEY } from '../music';
 import { AUTOPLAY_TIMEOUT_MS, checkAutoplay } from '../music/autoplay';
 
 jest.mock('../data/useYearInReview');
@@ -212,6 +212,49 @@ describe('the start screen (autoplay check)', () => {
       fireEvent.pointerLeave(story());
       fireEvent.pointerEnter(story());
       expect(story()).toHaveAttribute('data-playing', 'false');
+    });
+  });
+
+  describe('the track', () => {
+    const sources = () => play.mock.contexts.map((audio) => audio.getAttribute('src'));
+
+    it("checks autoplay with the site's default track", async () => {
+      loaded({ music: { default: 'garden-path' } });
+      renderPage();
+      await flush();
+      expect(sources()[0]).toBe('/built-in/garden-path.m4a');
+      expect(story()).toHaveAttribute('data-playing', 'true');
+    });
+
+    it("plays the user's own pick from the start screen", async () => {
+      window.localStorage.setItem(TRACK_STORAGE_KEY, 'small-wins');
+      play.mockImplementationOnce(() => Promise.reject(blocked()));
+      loaded({ music: { default: 'garden-path' } });
+      renderPage();
+      await flush();
+      fireEvent.click(playButton());
+      expect(sources().length).toBeGreaterThan(1);
+      expect(new Set(sources())).toEqual(new Set(['/built-in/small-wins.m4a']));
+    });
+
+    it('switches to the track chosen in the picker, with the music of the page', async () => {
+      loaded();
+      renderPage();
+      await flush();
+      fireEvent.click(screen.getByRole('button', { name: 'Choose the music' }));
+      expect(story()).toHaveAttribute('data-playing', 'false');
+      fireEvent.click(screen.getByRole('option', { name: 'Next Chapter' }));
+      await flush();
+      expect(sources().at(-1)).toBe('/built-in/next-chapter.m4a');
+      expect(window.localStorage.getItem(TRACK_STORAGE_KEY)).toBe('next-chapter');
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+      expect(story()).toHaveAttribute('data-playing', 'true');
+    });
+
+    it('has no picker with music off', () => {
+      loaded({ music: { mode: 'off' } });
+      renderPage();
+      expect(screen.queryByRole('button', { name: 'Choose the music' })).toBeNull();
     });
   });
 

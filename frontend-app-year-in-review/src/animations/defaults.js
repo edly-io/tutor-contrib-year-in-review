@@ -268,6 +268,43 @@ const DEFAULT_ANIMATIONS = {
     exit: { opacity: 0, scale: 0, transition: { duration: 0.25 } },
   },
 
+  // ------------------------------------------------------------------------------ Share dialog
+  // The share dialog over the story (share button of the toolbar): it rises in and fades (`exit`
+  // when it closes), and its share buttons pop in one after the other once the link is there.
+  // Only with full motion; reduced or off: no motion.
+  shareModal: {
+    hidden: { opacity: 0, y: 16, scale: 0.97 },
+    visible: {
+      opacity: 1, y: 0, scale: 1, transition: { duration: 0.24, ease: easeOut },
+    },
+    exit: {
+      opacity: 0, y: 12, scale: 0.98, transition: { duration: 0.16, ease: easeIn },
+    },
+  },
+  shareLink: {
+    hidden: { opacity: 0, scale: 0.7, y: 6 },
+    visible: {
+      opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 480, damping: 24 },
+    },
+  },
+
+  // ------------------------------------------------------------------------------ Music picker
+  // The picker over the story (music-note button): it drops in and fades (`exit` when it closes),
+  // and its tracks slide in one after the other. Only with full motion; reduced or off: no motion.
+  musicPicker: {
+    hidden: { opacity: 0, y: -8, scale: 0.97 },
+    visible: {
+      opacity: 1, y: 0, scale: 1, transition: { duration: 0.22, ease: easeOut, staggerChildren: 0.025 },
+    },
+    exit: {
+      opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.15, ease: easeIn },
+    },
+  },
+  musicOption: {
+    hidden: { opacity: 0, x: 6 },
+    visible: { opacity: 1, x: 0, transition: { duration: 0.2, ease: easeOut } },
+  },
+
   // "Still being prepared" notice.
   notice: {
     hidden: { opacity: 0, y: -8 },

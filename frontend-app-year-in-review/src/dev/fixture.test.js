@@ -1,7 +1,10 @@
 import { getConfig } from '@edx/frontend-platform';
 
-import { fetchYearInReview } from '../data/api';
-import { applyFixture, fixtureReview, SAMPLE_IMAGE_URL } from './fixture';
+import { enableSharing, fetchSharedYearInReview, fetchYearInReview } from '../data/api';
+import {
+  applyFixture, fixtureEnableSharing, fixtureReview, fixtureSharedReview, FIXTURE_SHARE_DELAY, SAMPLE_IMAGE_URL,
+  SAMPLE_SHARE_URL,
+} from './fixture';
 
 jest.mock('@edx/frontend-platform/auth', () => ({ setAuthenticatedUser: jest.fn() }));
 
@@ -32,6 +35,36 @@ describe('dev fixture', () => {
     expect(getConfig().SITE_NAME).toBe('Open Campus');
     expect(getConfig().LOGO_WHITE_URL).toMatch(/^data:image\/svg\+xml,/);
     expect((await fetchYearInReview()).year).toBe(fixtureReview().year);
+  });
+
+  it('has a shared variant: the public review and the share state', async () => {
+    const params = (query) => new URLSearchParams(query);
+    expect(fixtureReview().share).toEqual({ available: true, enabled: false, share_url: null });
+    expect(fixtureReview(params('shared=1')).share).toEqual({
+      available: true, enabled: true, share_url: SAMPLE_SHARE_URL,
+    });
+    expect(fixtureReview(params('share=off')).share.available).toBe(false);
+    const shared = fixtureSharedReview();
+    expect(shared).toMatchObject({
+      available: true, public: true, owner: { first_name: 'Alex' }, pending: [],
+    });
+    expect(shared).not.toHaveProperty('share');
+    expect(fixtureSharedReview(params('owner=none')).owner).toEqual({ first_name: null });
+    expect(fixtureSharedReview(params('fixture=unshared'))).toEqual({ available: false, public: true });
+
+    applyFixture({ handlers: {} });
+    expect((await fetchSharedYearInReview('any')).owner.first_name).toBe('Alex');
+    jest.useFakeTimers();
+    try {
+      const enabled = enableSharing();
+      jest.advanceTimersByTime(FIXTURE_SHARE_DELAY);
+      await expect(enabled).resolves.toEqual({ enabled: true, share_url: SAMPLE_SHARE_URL });
+      const failed = fixtureEnableSharing(params('share=fail'));
+      jest.advanceTimersByTime(FIXTURE_SHARE_DELAY);
+      await expect(failed).rejects.toThrow('share=fail');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('switches the page to right-to-left once i18n has set the direction', async () => {

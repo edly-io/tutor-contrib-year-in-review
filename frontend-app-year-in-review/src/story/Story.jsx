@@ -1,5 +1,5 @@
 import React, {
-  useCallback, useEffect, useRef, useState,
+  useCallback, useEffect, useId, useRef, useState,
 } from 'react';
 import PropTypes from 'prop-types';
 import { AnimatePresence, m, useIsPresent } from 'framer-motion';
@@ -16,6 +16,9 @@ import {
 import { autoplayDefault, slideDuration } from '../data/slides';
 import useStoryTimer from './useStoryTimer';
 import { useBackgroundMusic, useSoundPreference } from '../music';
+import MusicPickerSlot from '../plugin-slots/MusicPickerSlot';
+import MusicPicker, { MusicPickerButton } from './MusicPicker';
+import ShareModal, { ShareButton, shareReady, shareShape } from '../components/ShareModal';
 
 export const SWIPE_DISTANCE = 50; // px
 export const HOLD_MS = 250; // a press at least this long is a hold (pause), not a tap
@@ -76,10 +79,17 @@ SlideShell.propTypes = {
  *   It fades out while the story is paused (pause button or hold) or the page is hidden. It does
  *   not start by itself with reduced motion (unless the user turned the sound on before), nor after
  *   the user turned it off.
+ * - With `tracks` (more than one) and `onSelectTrack`: a music-note button next to the sound button
+ *   opens the music picker (`MusicPicker`). The story pauses while it is open, and the music plays
+ *   even when the story was paused, so the user hears the tracks; choosing one turns the sound on.
+ * - With `share` (the user's own review, when they may share it, see `useShare`): a share button
+ *   next to the sound button opens the share dialog (`ShareModal`), and asks the LMS for the link
+ *   first when there is none yet. The story pauses while the dialog is open.
  */
 const Story = ({
   slides, renderSlide, slideTitle, onShow = undefined, notice = null, music = null, audio = undefined,
-  startedByPress = false,
+  startedByPress = false, label = undefined, tracks = null, trackId = undefined, onSelectTrack = undefined,
+  share = null, review = null, summaries = undefined,
 }) => {
   const intl = useIntl();
   const level = useAnimationLevel();
@@ -121,12 +131,44 @@ const Story = ({
     const holdTimer = setTimeout(() => setHeld(true), HOLD_MS);
     return () => clearTimeout(holdTimer);
   }, [holding]);
-  const [soundOn, toggleSound] = useSoundPreference(level === 'full');
+  const [soundOn, toggleSound, setSound] = useSoundPreference(level === 'full');
+  const canPick = Boolean(music) && Array.isArray(tracks) && tracks.length > 1 && typeof onSelectTrack === 'function';
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const picking = canPick && pickerOpen;
+  const pickerId = `${useId()}-music`;
+  const pickerButton = useRef(null);
+  const canShare = Boolean(share?.available) && Boolean(review);
+  const [shareOpen, setShareOpen] = useState(false);
+  const sharing = canShare && shareOpen;
+  const shareId = `${useId()}-share`;
+  const shareButton = useRef(null);
   useBackgroundMusic({
-    src: music, audio: music ? audio : null, audible: Boolean(music) && soundOn && !(userPaused || held || hidden),
+    src: music,
+    audio: music ? audio : null,
+    audible: Boolean(music) && soundOn && !hidden && (picking || !(userPaused || held)),
   });
-  const running = playing && total > 1 && !(holding || hovering || focused || hidden);
+  const running = playing && total > 1 && !(holding || hovering || focused || hidden || picking || sharing);
+  const closePicker = useCallback((returnFocus) => {
+    setPickerOpen(false);
+    if (returnFocus && pickerButton.current) { pickerButton.current.focus({ preventScroll: true }); }
+  }, []);
+  const openShare = () => {
+    setPickerOpen(false);
+    setShareOpen(true);
+    // No link yet (or the last try failed): make it now; the dialog shows the loader meanwhile.
+    if (!shareReady(share) && share.status !== 'loading') { share.enable(); }
+  };
+  const closeShare = useCallback((returnFocus) => {
+    setShareOpen(false);
+    if (returnFocus && shareButton.current) { shareButton.current.focus({ preventScroll: true }); }
+  }, []);
+  const selectTrack = useCallback((id) => {
+    if (id !== trackId) { onSelectTrack(id); }
+    if (!soundOn) { setSound(true); }
+  }, [trackId, onSelectTrack, soundOn, setSound]);
   const duration = slideDuration(slide, timer);
+  // How many buttons the toolbar has (the slides' logos stay clear of it, see index.scss).
+  const toolbarButtons = [canPick, Boolean(music), canShare, total > 1].filter(Boolean).length;
 
   const go = (target) => {
     const next = Math.max(0, Math.min(total - 1, target));
@@ -196,6 +238,11 @@ const Story = ({
   const onPointerDown = (event) => {
     suppressClick.current = false;
     if (isControl(event.target) || (event.pointerType === 'mouse' && event.button !== 0)) { return; }
+    if (picking) {
+      // This press closes the picker (see `MusicPicker`): it is not a tap on the slide.
+      suppressClick.current = true;
+      return;
+    }
     gesture.current = { x: event.clientX, y: event.clientY, time: Date.now() };
     setHolding(true);
   };
@@ -256,11 +303,12 @@ const Story = ({
       ref={stageRef}
       className="yir-story"
       aria-roledescription={intl.formatMessage(messages.storyRegion)}
-      aria-label={intl.formatMessage(messages.storyLabel)}
+      aria-label={label || intl.formatMessage(messages.storyLabel)}
       tabIndex={-1}
       data-kind={slide.kind}
       data-tone={slide.tone || 'dark'}
       data-playing={running ? 'true' : 'false'}
+      style={{ '--yir-toolbar-buttons': toolbarButtons }}
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
@@ -320,8 +368,16 @@ const Story = ({
             );
           })}
         </ol>
-        {(total > 1 || music) && (
+        {(total > 1 || music || canShare) && (
           <div className="yir-story__toolbar">
+            {canPick && (
+              <MusicPickerButton
+                ref={pickerButton}
+                open={picking}
+                controls={pickerId}
+                onClick={() => setPickerOpen((value) => !value)}
+              />
+            )}
             {music && (
               <button
                 type="button"
@@ -332,6 +388,9 @@ const Story = ({
               >
                 <Icon src={soundOn ? VolumeUp : VolumeOff} />
               </button>
+            )}
+            {canShare && (
+              <ShareButton ref={shareButton} open={sharing} controls={shareId} onClick={openShare} />
             )}
             {total > 1 && (
               <button
@@ -348,6 +407,34 @@ const Story = ({
         )}
         {notice}
       </div>
+
+      <AnimatePresence>
+        {picking && (
+          <MusicPickerSlot key="music" tracks={tracks} current={trackId} select={selectTrack} close={closePicker}>
+            <MusicPicker
+              id={pickerId}
+              tracks={tracks}
+              current={trackId}
+              onSelect={selectTrack}
+              onClose={closePicker}
+              toggleRef={pickerButton}
+            />
+          </MusicPickerSlot>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {sharing && (
+          <ShareModal
+            key="share"
+            id={shareId}
+            review={review}
+            summaries={summaries}
+            share={share}
+            onClose={closeShare}
+          />
+        )}
+      </AnimatePresence>
 
       <p className="sr-only" aria-live={running ? 'off' : 'polite'} aria-atomic="true">{positionText}</p>
     </section>
@@ -370,7 +457,7 @@ Story.propTypes = {
   onShow: PropTypes.func,
   /** Shown over the slides, under the progress bars (e.g. the "still being prepared" notice). */
   notice: PropTypes.node,
-  /** URL of the background music (see `music/index.js`, `pickTrack`); none when null. */
+  /** URL of the background music (see `music/index.js`, `resolveTrack`); none when null. */
   music: PropTypes.string,
   /**
    * The `<audio>` element of `music`, when the page made it (`useMusicElement`, e.g. for the
@@ -383,6 +470,25 @@ Story.propTypes = {
    * resting there then does not pause it until it leaves the story once.
    */
   startedByPress: PropTypes.bool,
+  /** Accessible name of the story (default "Your year in review"). */
+  label: PropTypes.string,
+  /** The tracks of the music picker (`{ id, title, url }`, see `music/index.js`, `trackList`). */
+  tracks: PropTypes.arrayOf(PropTypes.shape({
+    id: PropTypes.string.isRequired, title: PropTypes.string, url: PropTypes.string,
+  })),
+  /** Id of the track playing (`music`). */
+  trackId: PropTypes.string,
+  /** `(id) => void`: plays another track (the page switches `music` and `audio`). */
+  onSelectTrack: PropTypes.func,
+  /**
+   * Share state of the user's own review (`useShare`): the share button and dialog, when
+   * `share.available`. None on a shared review.
+   */
+  share: shareShape,
+  /** The review (its year), for the share dialog. */
+  review: PropTypes.shape({ year: PropTypes.number.isRequired }),
+  /** The summary lines (`collectSummaries`), for the post text of the share dialog. */
+  summaries: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string, label: PropTypes.string })),
 };
 
 export default Story;
