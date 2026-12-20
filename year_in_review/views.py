@@ -16,6 +16,7 @@ from django.templatetags.static import static
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET
 
+from .branding import platform_name
 from .conf import get_config
 from .sharing import build_public_review, share_page_url, summary_lines, summary_text
 
@@ -59,7 +60,7 @@ def shared_review_page(request, share_id):
         "image_alt": title,
         "page_url": share_page_url(share_id, request),
         "story_url": story_url(get_config(site).mfe_url, share_id),
-        "site_name": getattr(settings, "PLATFORM_NAME", "") or "",
+        "site_name": platform_name(review["theme"]),
         "language": (getattr(request, "LANGUAGE_CODE", "") or settings.LANGUAGE_CODE or "en"),
     }
     # No request context: the page reads nothing from the session or the user.

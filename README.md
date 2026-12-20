@@ -59,7 +59,7 @@ A site value replaces the setting, except `DISABLED_STATS`: a stat disabled in t
 the site is hidden, and `THEME`, merged key by key.
 
 `THEME` keys: `primary`, `accent`, `background`, `text` (CSS colors), `logo_url`, `hero_image_url`
-(`https://…` or `/…`), `animations` (`full`, `reduced` or `off`), `music` (`{"mode": "on" |
+(`https://…` or `/…`), `platform_name` (text), `animations` (`full`, `reduced` or `off`), `music` (`{"mode": "on" |
 "random" | "off", "default": "<track id>", "tracks": [...]}`, see [Music](#music)). Invalid values are ignored. The
 API sends the theme with the review and the MFE applies it over the Paragon/brand tokens, so no
 rebuild is needed:
@@ -371,6 +371,7 @@ the page root, over the brand tokens. Keys left out keep the brand look.
 | `text` | `--yir-text` | `--pgn-color-body-base` | text on light slides |
 | `logo_url` | | the site logo | logo on the intro and summary slides |
 | `hero_image_url` | | intro illustration | picture behind the intro slide |
+| `platform_name` | | the site's `PLATFORM_NAME` | the logo's alt text, and the text shown when no logo loads |
 | `animations` | | `full` | `full`, `reduced` (cross-fades only, no auto-advance) or `off` (no motion, no auto-advance) |
 | `music` | | `{"mode": "on"}` (Warm Pages) | background music of the story and its picker, see [Music](#music) |
 
@@ -380,7 +381,12 @@ token with the better contrast for the given color. Users whose system asks for 
 
 **Logo.** `theme.logo_url` when set; otherwise the site logo from the MFE config: on dark slides
 `LOGO_WHITE_URL` (when it differs from `LOGO_URL`, else `LOGO_URL` on a light plate), on light
-slides `LOGO_URL`.
+slides `LOGO_URL`; last, the logo the LMS pages show (edx-platform's `get_logo_url`: site
+configuration `logo_image_url`, `LOGO_URL` setting or the theme's `images/logo.png`), which the API
+sends as `branding.logo_url`. A logo that does not load is replaced by the next one, and when none
+loads the platform name is shown as text. The name (alt text) is `theme.platform_name`, else the
+site's `PLATFORM_NAME` (SiteConfiguration, then settings), sent as `branding.platform_name`, else
+the MFE's `SITE_NAME`.
 
 ### The story
 

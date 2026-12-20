@@ -687,6 +687,18 @@
 
   &--plate-dark { background: var(--yir-ink); }
 
+  // No logo loaded: the platform name instead (dark on the light plate, else the slide's text color).
+  &--name {
+    max-width: min(16rem, 70cqi);
+    font-weight: 700;
+    font-size: clamp(.95rem, 3.6cqi, 1.25rem);
+    line-height: 1.2;
+    letter-spacing: .01em;
+    overflow-wrap: anywhere;
+  }
+
+  &--name.yir-logo--plate-light { color: var(--yir-ink); }
+
   // The intro's logo: larger, on a plate that keeps it readable over the art and the dark
   // background, whatever the logo's colors.
   &--hero {

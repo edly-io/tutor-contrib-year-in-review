@@ -40,6 +40,8 @@ DEFAULTS = {
 
 THEME_COLOR_KEYS = ("primary", "accent", "background", "text")
 THEME_URL_KEYS = ("logo_url", "hero_image_url")
+THEME_TEXT_KEYS = ("platform_name",)  # shown as text (logo alt, name when no logo loads)
+THEME_TEXT_MAX = 100
 THEME_ANIMATIONS = ("full", "reduced", "off")
 THEME_MUSIC_MODES = ("on", "random", "off")
 # Older values still accepted: "first" (the first configured track, else the built-in one) is "on".
@@ -144,6 +146,8 @@ def clean_theme(theme: dict) -> dict:
             cleaned[key] = value.strip()
         elif key in THEME_URL_KEYS and isinstance(value, str) and _URL.match(value.strip()):
             cleaned[key] = value.strip()
+        elif key in THEME_TEXT_KEYS and isinstance(value, str) and value.strip():
+            cleaned[key] = value.strip()[:THEME_TEXT_MAX]
         elif key == "animations" and value in THEME_ANIMATIONS:
             cleaned[key] = value
         elif key == "music" and isinstance(value, dict):

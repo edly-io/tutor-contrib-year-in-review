@@ -7,6 +7,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from year_in_review.branding import get_branding
 from year_in_review.conf import get_config
 from year_in_review.services import build_review
 from year_in_review.sharing import (
@@ -56,6 +57,7 @@ class MyYearInReviewView(APIView):
         if review.get("available"):
             available = request.user.is_active and sharing_available(get_config(site))
             review["share"] = share_state(request.user, review["year"], available, request)
+            review["branding"] = get_branding(review.get("theme"), request)
         return _private(Response(review))
 
 
@@ -96,7 +98,8 @@ class SharedYearInReviewView(APIView):
         {
           "enabled": true, "available": true, "public": true, "year": 2026,
           "owner": {"first_name": "Alex"},   # or null; nothing else about the user
-          "stats": [...], "pending": [], "theme": {...}
+          "stats": [...], "pending": [], "theme": {...},
+          "branding": {"platform_name": "...", "logo_url": "https://..."}
         }
 
     404 when the id is unknown, the review is not shared, or the feature or sharing is off for the
@@ -113,6 +116,7 @@ class SharedYearInReviewView(APIView):
             response = Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
             response["Cache-Control"] = "no-store"
             return response
+        review["branding"] = get_branding(review.get("theme"), request)
         response = Response(review)
         response["Cache-Control"] = "no-store"  # unsharing must take effect at once
         return response

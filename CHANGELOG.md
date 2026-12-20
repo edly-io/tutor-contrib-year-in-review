@@ -2,6 +2,10 @@
 
 ## 0.1.0 (unreleased)
 
+- Logo: a logo that does not load falls back to the next one (theme, MFE config, then the LMS
+  logo sent as `branding.logo_url`), then to the platform name as text; `THEME.platform_name` and
+  the site's `PLATFORM_NAME` (`branding.platform_name`) name the platform instead of the MFE's
+  `SITE_NAME`.
 - Django app (LMS + CMS): BaseStat registry with automatic subclass discovery, settings and
   SiteConfiguration config (window, enable switch, disabled stats), `UserYearReview` snapshots,
   Celery task and `compute_year_in_review` command, `GET /api/year-in-review/v1/me/`.

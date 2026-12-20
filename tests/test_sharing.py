@@ -420,7 +420,7 @@ def test_public_api_has_no_personal_data(user):
         assert value not in body
     review = json.loads(body)
     assert not re.search(rf'"(user_?id|id)":\s*{user.id}\b', body)
-    assert set(review) == {"enabled", "available", "public", "year", "owner", "stats", "pending", "theme"}
+    assert set(review) == {"enabled", "available", "public", "year", "owner", "stats", "pending", "theme", "branding"}
     assert "timezone" not in review and "window" not in review and "share" not in review
 
 
@@ -515,3 +515,14 @@ def test_page_404_when_sharing_is_off(settings, user):
     row = share(user)
     settings.YEAR_IN_REVIEW = {"ENABLED": True, "SHARING_ENABLED": False}
     assert page(row.share_id).status_code == 404
+
+
+def test_me_and_public_reviews_carry_the_branding(settings, client, user):
+    settings.PLATFORM_NAME = "My Open edX"
+    settings.LOGO_URL = "https://cdn.example.com/logo.svg"
+    settings.YEAR_IN_REVIEW = {**settings.YEAR_IN_REVIEW, "THEME": {"platform_name": "Toastmasters International"}}
+    branding = {"platform_name": "Toastmasters International", "logo_url": "https://cdn.example.com/logo.svg"}
+    assert client.get(reverse("year_in_review:me")).json()["branding"] == branding
+    store_review(user)
+    row = share(user)
+    assert public(row.share_id).json()["branding"] == branding

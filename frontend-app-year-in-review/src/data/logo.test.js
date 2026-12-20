@@ -1,4 +1,4 @@
-import pickLogo from './logo';
+import pickLogo, { logoCandidates, platformName } from './logo';
 
 const config = { LOGO_URL: '/logo.svg', LOGO_WHITE_URL: '/logo-white.svg' };
 
@@ -26,5 +26,34 @@ describe('pickLogo', () => {
     expect(pickLogo({ config: {}, tone: 'dark' })).toBeNull();
     expect(pickLogo({ config: {}, tone: 'light' })).toBeNull();
     expect(pickLogo()).toBeNull();
+  });
+});
+
+describe('logoCandidates', () => {
+  const branding = { logo_url: 'https://lms.example.com/static/logo.png', platform_name: 'Campus' };
+
+  it('lists the theme logo, the MFE logos, then the LMS logo, without repeats', () => {
+    expect(logoCandidates({
+      theme: { logo_url: '/t.svg' }, config, branding, tone: 'dark',
+    })).toEqual([
+      { src: '/t.svg', plate: null },
+      { src: '/logo-white.svg', plate: null },
+      { src: '/logo.svg', plate: 'light' },
+      { src: branding.logo_url, plate: 'light' },
+    ]);
+    expect(logoCandidates({ config: { LOGO_URL: branding.logo_url }, branding, tone: 'light' }))
+      .toEqual([{ src: branding.logo_url, plate: null }]);
+  });
+
+  it('falls back to the LMS logo when the MFE has none', () => {
+    expect(pickLogo({ config: {}, branding, tone: 'dark' })).toEqual({ src: branding.logo_url, plate: 'light' });
+  });
+});
+
+describe('platformName', () => {
+  it('prefers the review branding over SITE_NAME', () => {
+    expect(platformName({ config: { SITE_NAME: 'My Open edX' }, branding: { platform_name: 'Campus' } })).toBe('Campus');
+    expect(platformName({ config: { SITE_NAME: 'My Open edX' } })).toBe('My Open edX');
+    expect(platformName()).toBe('');
   });
 });

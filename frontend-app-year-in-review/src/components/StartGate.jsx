@@ -125,7 +125,7 @@ const StartGate = ({ review, start }) => {
       <SlideFrame kind="intro" tone="dark" background={introBackground(review.theme)}>
         <div className="yir-slide__body yir-start__body">
           <m.div className="yir-slide__top" {...withParent(item)}>
-            <Logo theme={review.theme} plate className="yir-logo--hero" />
+            <Logo theme={review.theme} branding={review.branding} plate className="yir-logo--hero" />
           </m.div>
           <StartButton
             label={titles.start(review.year)}
@@ -150,6 +150,7 @@ StartGate.propTypes = {
   review: PropTypes.shape({
     year: PropTypes.number.isRequired,
     theme: PropTypes.shape({ logo_url: PropTypes.string, hero_image_url: PropTypes.string }),
+    branding: PropTypes.shape({ platform_name: PropTypes.string, logo_url: PropTypes.string }),
   }).isRequired,
   /** Starts the music and the story; call it from the click (or key) handler. */
   start: PropTypes.func.isRequired,

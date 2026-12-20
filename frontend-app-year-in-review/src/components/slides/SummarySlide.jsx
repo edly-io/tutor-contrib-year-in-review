@@ -71,7 +71,7 @@ export const SummaryContent = ({
   return (
     <m.div className="yir-slide__body yir-summary" {...onMount(text)}>
       <m.div className="yir-slide__top" {...withParent(item)}>
-        <Logo theme={review.theme} tone={tone} />
+        <Logo theme={review.theme} branding={review.branding} tone={tone} />
       </m.div>
       <div className="yir-summary__head">
         <m.p className="yir-summary__year" aria-hidden="true" {...withParent(item)}>{review.year}</m.p>
@@ -123,6 +123,7 @@ SummaryContent.propTypes = {
   review: PropTypes.shape({
     year: PropTypes.number.isRequired,
     theme: PropTypes.shape({ logo_url: PropTypes.string }),
+    branding: PropTypes.shape({ platform_name: PropTypes.string, logo_url: PropTypes.string }),
   }).isRequired,
   summaries: PropTypes.arrayOf(summaryShape).isRequired,
   replay: PropTypes.func,

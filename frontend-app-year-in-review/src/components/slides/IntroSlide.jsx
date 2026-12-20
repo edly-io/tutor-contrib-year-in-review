@@ -47,7 +47,7 @@ export const IntroContent = ({ review, empty = false }) => {
     <m.div className="yir-slide__body yir-intro" {...onMount(text)}>
       <m.div className="yir-slide__top" {...withParent(item)}>
         {/* On a plate: readable over the art whatever the logo's colors. */}
-        <Logo theme={review.theme} plate className="yir-logo--hero" />
+        <Logo theme={review.theme} branding={review.branding} plate className="yir-logo--hero" />
       </m.div>
       <div className="yir-slide__text">
         <h1 className="yir-intro__title">
@@ -74,6 +74,7 @@ IntroContent.propTypes = {
   review: PropTypes.shape({
     year: PropTypes.number.isRequired,
     theme: PropTypes.shape({ logo_url: PropTypes.string }),
+    branding: PropTypes.shape({ platform_name: PropTypes.string, logo_url: PropTypes.string }),
   }).isRequired,
   empty: PropTypes.bool,
 };
